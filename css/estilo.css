@@ -812,6 +812,16 @@ label {
   cursor:pointer;
 }
 .evento-regional-opcao input { margin:0; }
+/* As duas caixas do Regional (Evento regional e Evento de Comando), uma
+   embaixo da outra, no canto do quadro 1. */
+.evento-regional-opcoes { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+/* "Evento de Comando" nos cards de evento: um selo pequeno de texto. */
+.selo-comando {
+  display:inline-block; padding:1px 7px; margin-right:6px; border-radius:999px;
+  border:1px solid var(--line); color:var(--white-strong);
+  font-size:10.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+  vertical-align:middle; white-space:nowrap;
+}
 .presenca-pct {
   font-size: 15px;
   font-weight: 700;

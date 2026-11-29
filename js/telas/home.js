@@ -5,7 +5,8 @@ import { state } from '../nucleo/estado.js';
 import { IMG_CALENDARIO_HOME, IMG_HOME_EVENTOS, IMG_MODO_ORGANIZADOR, IMG_RANK_INSIGHTS, IMG_RANK_PRESENCA, LOGO_SRC, TIPO_HOME_IMAGEM } from '../nucleo/imagens.js';
 import { diaDaSemana, escapeHtml, formatDataCurta, hexParaRgba, hojeISO, pastilhaQuando } from '../nucleo/util.js';
 import { soAtivos } from '../dominio/movimentos.js';
-import { renderCardEscopo, seloConfirmados, subtituloDoEvento } from '../ui/comuns.js';
+import { renderCardEscopo, seloComando, seloConfirmados, subtituloDoEvento } from '../ui/comuns.js';
+import { nomeDaOrigemDoEvento } from '../dominio/status.js';
 import { openEvent } from '../fluxos/evento.js';
 import { render } from '../nucleo/render.js';
 
@@ -56,7 +57,7 @@ function renderFaixaDestaque() {
     ? `background-image:url('${imagemFundo}'); background-size:cover; background-position:center; border-left:3px solid ${cor};`
     : '';
   const dataCurta = formatDataCurta(ev.data);
-  const detalhe = [diaDaSemana(ev.data), ev.horario, escopoPorChave(ev.categoria).nome]
+  const detalhe = [diaDaSemana(ev.data), ev.horario, nomeDaOrigemDoEvento(ev)]
     .filter(Boolean).map(escapeHtml).join(' · ');
   return `
     <div class="home-destaque">
@@ -246,7 +247,7 @@ function renderHomeEventos(app) {
               <span class="nome-cortado">${escapeHtml(ev.nome)}${subtituloDoEvento(ev)}</span>
               ${ev.tipo ? `<span class="nome-selo">${emojiTipoEvento(ev.tipo)}</span>` : ''}
             </div>
-            <div class="meta">${pastilhaQuando(ev)}${seloConfirmados(ev)}${memberCount} ${memberCount === 1 ? 'membro' : 'membros'}</div>
+            <div class="meta">${seloComando(ev)}${pastilhaQuando(ev)}${seloConfirmados(ev)}${memberCount} ${memberCount === 1 ? 'membro' : 'membros'}</div>
           </div>
           <div class="arrow">›</div>
         </div>

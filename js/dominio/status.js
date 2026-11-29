@@ -25,6 +25,26 @@ export function contaNoRank(ev) {
   return !(ev && ev.chamada && ev.chamada.foraDoRank === true);
 }
 
+// Evento de Comando (29/11/2026): um evento do Regional que junta varias
+// regionais. Conta em tudo como evento regional (categoria 'regional'); so
+// o nome que aparece muda. A marca fica no JSON da chamada (eventoComando).
+export function ehEventoDeComando(ev) {
+  return !!(ev && ev.categoria === 'regional' && ev.chamada && ev.chamada.eventoComando === true);
+}
+
+// De onde e o evento, por extenso: "Regional RJ4", "Barra - RJ4" ou, no
+// Evento de Comando, "Evento de Comando".
+export function nomeDaOrigemDoEvento(ev) {
+  return ehEventoDeComando(ev) ? 'Evento de Comando' : escopoPorChave(ev && ev.categoria).nome;
+}
+
+// O nome curto, pro quadradinho do dia no calendario: "Regional", "Barra",
+// "Comando" (sem o " - RJ4", que nao caberia).
+export function nomeCurtoDaOrigem(categoria, comando) {
+  if (comando) return 'Comando';
+  return categoria === 'regional' ? 'Regional' : escopoPorChave(categoria).nome.split(' - ')[0];
+}
+
 export function computeCounts(ev) {
   const statusData = state.reportData[ev.id] || {};
   const counts = Object.fromEntries(Object.keys(STATUS).map(k => [k, 0]));

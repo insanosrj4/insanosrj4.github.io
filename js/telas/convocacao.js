@@ -9,7 +9,7 @@
 //   - o 6 e o 7 (regras do clube, atenção), um texto só para a RJ4 inteira,
 //     que só quem entrou pelo Regional personaliza. As divisões usam o
 //     mesmo texto, sem o botão.
-// A legenda (5) continua fixa, só para conferência.
+// A legenda (4) continua fixa, só para conferência.
 
 import { LEGENDA, TEXTOS_PADRAO, camposDoEvento, chamadaParaGuardar, dataDaChamada, enderecoDoEvento, horaParaEvento, montarConvocacao, peVazio, quadroMembros, responsavelDoCadastro, textoEfetivo } from '../dominio/convocacao.js';
 import { api, apiPost } from '../nucleo/api.js';
@@ -58,7 +58,8 @@ function campo(chave, rotulo, dica, linhas) {
 
 function quadroTipoTela(ev) {
   const c = state.convocacaoCampos;
-  return quadroTipo({ campos: c, attr: 'data-campo', categoria: ev.categoria, tipo: c.tipo, acaoTipo: 'set-convocacao-tipo' });
+  return quadroTipo({ campos: c, attr: 'data-campo', categoria: ev.categoria, tipo: c.tipo, acaoTipo: 'set-convocacao-tipo',
+    comando: c.eventoComando === true });
 }
 
 function quadroRoteiroTela() {
@@ -87,9 +88,9 @@ function quadroInformacoes(ev) {
 function quadroMembrosTela(ev) {
   const regional = escopoPorChave(ev.categoria).chave === 'regional';
   const nota = regional
-    ? 'No Bonde Regional a lista sai em branco: cada integrante se coloca no grupo.'
+    ? 'Os convocados de cada divisão, em Nome (Grau), na ordem hierárquica. Divisão sem ninguém convocado sai com linhas em branco.'
     : 'Os convocados da divisão, em Nome (Grau), na ordem hierárquica.';
-  return quadro(4, 'Membros', textoFixo(quadroMembros(ev, convocados(ev))), nota);
+  return quadro(5, 'Membros', textoFixo(quadroMembros(ev, convocados(ev))), nota);
 }
 
 // Regras do clube e Atenção. Mostra o texto em uso; no Regional, com o botão
@@ -164,8 +165,8 @@ export function renderConvocacao(app) {
     ${quadroTipoTela(ev)}
     ${quadroInformacoes(ev)}
     ${quadroRoteiroTela()}
+    ${quadro(4, 'Legenda', textoFixo(LEGENDA), 'Texto fixo do clube.')}
     ${quadroMembrosTela(ev)}
-    ${quadro(5, 'Legenda', textoFixo(LEGENDA), 'Texto fixo do clube.')}
     ${quadroTextoEditavel(6, 'Regras do clube', 'regras')}
     ${quadroTextoEditavel(7, 'Atenção', 'atencao')}
     ${quadroResponsavel()}

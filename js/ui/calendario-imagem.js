@@ -3,6 +3,7 @@ import { construirGradeCalendario } from '../dominio/estatisticas.js';
 import { NOMES_MESES, TIPOS_EVENTO, corTipoEvento, emojiTipoEvento, escopoPorChave } from '../nucleo/config.js';
 import { diaDaSemana, formatDataBR } from '../nucleo/util.js';
 import { novaTela } from './imagem.js';
+import { nomeDaOrigemDoEvento } from '../dominio/status.js';
 
 function fonte(ctx, tamanho, peso = 400) {
   ctx.font = `${peso} ${tamanho}px "IBM Plex Sans", sans-serif`;
@@ -143,7 +144,7 @@ export async function imagensCalendario({ ano, mes, escopo, eventos }) {
       linhas.forEach((linha, i) => c.fillText(linha, 85, y + 61 + i * 36));
       fonte(c, 21);
       c.fillStyle = '#BBB6AC';
-      c.fillText(`${emojiTipoEvento(ev.tipo)} ${ev.tipo} · ${escopoPorChave(ev.categoria).nome}`, 85, y + 54 + linhas.length * 36);
+      c.fillText(`${emojiTipoEvento(ev.tipo)} ${ev.tipo} · ${nomeDaOrigemDoEvento(ev)}`, 85, y + 54 + linhas.length * 36);
       y += altura;
     });
     rodape(c, pagina + 2, paginas.length + 1);

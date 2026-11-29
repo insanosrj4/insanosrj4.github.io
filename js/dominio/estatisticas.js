@@ -2,7 +2,7 @@
 
 import { soAtivos } from './movimentos.js';
 import { normalizarNome } from './parser.js';
-import { computeCounts, contaNoRank, statusEfetivo } from './status.js';
+import { computeCounts, contaNoRank, ehEventoDeComando, statusEfetivo } from './status.js';
 import { TIPOS_EVENTO, ehJustificada, escopoPorChave, escoposNaOrdemOficial, somaJustificadas } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { dataCorteMeses, formatDataBR, hojeISO } from '../nucleo/util.js';
@@ -87,7 +87,7 @@ export function marcacoesVisiveisCalendario(chaveEscopo) {
   const mapa = {};
   eventosCalendarioVisiveis(chaveEscopo).forEach(ev => {
     if (!ev.data) return;
-    if (!mapa[ev.data]) mapa[ev.data] = { tipo: ev.tipo, origem: ev.categoria, id: ev.id, eventos: [] };
+    if (!mapa[ev.data]) mapa[ev.data] = { tipo: ev.tipo, origem: ev.categoria, comando: ehEventoDeComando(ev), id: ev.id, eventos: [] };
     mapa[ev.data].eventos.push(ev);
   });
   return mapa;

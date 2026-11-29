@@ -9,6 +9,7 @@ import { copiarTexto, escapeHtml, formatDataBR, mostrarAviso, normalizarBusca, o
 import { renderDonutChart, renderSparklineTendencia, segmentosDonutStatus } from './graficos.js';
 import { quemFalta, textoCobranca } from '../dominio/pendencias.js';
 import { textoEfetivo } from '../dominio/convocacao.js';
+import { ehEventoDeComando } from '../dominio/status.js';
 import { loadEventStatus } from '../dados/carregar.js';
 import { gravarAgora, setMemberStatus } from '../fila/presenca.js';
 import { render } from '../nucleo/render.js';
@@ -145,6 +146,12 @@ export function anelConfirmados(feitos, total) {
         stroke-linecap="round" stroke-dasharray="${(frac * C).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 9 9)"></circle>
     </svg>
   `;
+}
+
+// "Evento de Comando" nos cards de evento das listas (29/11/2026). Evento
+// regional comum e de divisao nao ganham selo nenhum.
+export function seloComando(ev) {
+  return ehEventoDeComando(ev) ? '<span class="selo-comando">Evento de Comando</span>' : '';
 }
 
 // O anel com "3/17" nos cards de evento das listas. So aparece se as

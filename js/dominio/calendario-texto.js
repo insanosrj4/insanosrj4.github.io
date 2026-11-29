@@ -15,6 +15,7 @@
 // "Relatar dias vazios"); sem ele, so os dias que tem alguma coisa.
 
 import { NOMES_MESES, emojiTipoEvento, escopoPorChave } from '../nucleo/config.js';
+import { ehEventoDeComando } from './status.js';
 
 const DIAS_DA_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const dois = n => String(n).padStart(2, '0');
@@ -24,8 +25,10 @@ const nomeCurto = chave => escopoPorChave(chave).nome.split(' - ')[0];
 
 function linhaEvento(ev) {
   const emoji = emojiTipoEvento(ev.tipo);
+  // Evento de Comando: o nome em destaque, como o do Regional, com o
+  // "Evento de Comando" na frente.
   const texto = ev.categoria === 'regional'
-    ? `*${String(ev.nome || ev.tipo).trim().toUpperCase()}*`
+    ? `${ehEventoDeComando(ev) ? 'Evento de Comando: ' : ''}*${String(ev.nome || ev.tipo).trim().toUpperCase()}*`
     : `Div. ${nomeCurto(ev.categoria)}: ${ev.tipo}`;
   return emoji ? `${emoji} ${texto}` : texto;
 }

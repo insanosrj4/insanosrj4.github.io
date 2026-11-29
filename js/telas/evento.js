@@ -1,6 +1,6 @@
 // Tela de um evento e a lista de confirmados.
 
-import { FUNCOES, corTipoEvento, emojiTipoEvento, escopoPorChave } from '../nucleo/config.js';
+import { FUNCOES, corTipoEvento, emojiTipoEvento } from '../nucleo/config.js';
 import { getMemberStatus, state } from '../nucleo/estado.js';
 import { TIPO_HOME_IMAGEM } from '../nucleo/imagens.js';
 import { copiarTexto, escapeHtml, formatDataBR, linkify, mostrarAviso, ordenarPorHierarquia, pastilhaQuando } from '../nucleo/util.js';
@@ -12,6 +12,7 @@ import { renderHome } from './home.js';
 import { anelConfirmados, renderConfirmadoRow, renderListaMembros, renderStatusBanner, subtituloDoEvento } from '../ui/comuns.js';
 import { render } from '../nucleo/render.js';
 import { atualizarConfirmacoes } from '../fluxos/evento.js';
+import { nomeDaOrigemDoEvento } from '../dominio/status.js';
 
 // Tela cheia (nao um painel dentro do evento) com quem ja confirmou -
 // mesmo visual da lista de membros (numero, nome, grau, selos de
@@ -155,7 +156,7 @@ function renderCapaEvento(ev, members, confirmados) {
   // "Todos responderam" so depois de ler a planilha - antes disso todo
   // mundo pareceria "aguardando" ou, pior, ninguem.
   const todosResponderam = state.statusLoaded && members.length > 0 && aguardando === 0;
-  const origem = [ev.tipo ? `${emojiTipoEvento(ev.tipo)} ${escapeHtml(ev.tipo)}` : '', escapeHtml(escopoPorChave(ev.categoria).nome)]
+  const origem = [ev.tipo ? `${emojiTipoEvento(ev.tipo)} ${escapeHtml(ev.tipo)}` : '', escapeHtml(nomeDaOrigemDoEvento(ev))]
     .filter(Boolean).join(' · ');
   return `
     <div class="evento-capa event-header" style="--cor-tipo:${cor};${arte ? ` background-image:url('${arte}');` : ''}">

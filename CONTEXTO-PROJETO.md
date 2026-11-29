@@ -379,6 +379,17 @@ evento que cobre cada um. O **📋 Chamado** copia as pendências pro grupo.
   "Evento regional" só aparece com o destino Regional. Como o evento não
   fica na lista do Regional, um aviso diz onde ele ficou. O PIN do Regional
   já abre qualquer divisão, então o Code.gs não mudou.
+- **Evento de Comando** (29/11/2026, pedido do Social Regional): evento que
+  junta várias regionais. No formulário do Regional, com destino Regional,
+  a caixa "Evento de Comando" fica ao lado de "Evento regional" e não
+  depende dela. É um evento regional em tudo (categoria `regional`,
+  convidados, %, bloco "Eventos do Regional" nos resumos, obrigatoriedades
+  conforme a outra caixa); só o nome muda: "Comando" no quadradinho do
+  Calendário, "Evento de Comando" no texto do calendário, na capa e nos
+  cards do evento, no relatório do evento (WhatsApp, PDF, imagem) e
+  "⚙️ EVENTO DE COMANDO ⚙️" no topo da chamada. A marca é
+  `chamada.eventoComando`, no JSON da coluna Chamada (`ehEventoDeComando`,
+  `nomeDaOrigemDoEvento`, em `dominio/status.js`). Sem Code.gs.
 - **A cor acompanha o mês:** amarelo enquanto há tempo, vermelho nos
   últimos 10 dias (`DIAS_URGENTES`), pra não gritar no dia 1º, quando todo
   mundo ainda "deve" tudo.
@@ -1603,8 +1614,8 @@ A tela e o texto são divididos nos mesmos **8 quadros**, na mesma ordem:
 | 1. Tipo de chamada | o tipo no topo (`🤝 AÇÃO SOCIAL 🤝`), a linha do bonde, o subtítulo e a estrada de 🏍️ | tipo e nome do evento |
 | 2. Informações | `🎯` destino, `📅 Data: 19/09`, `⏰ Horário: 07:00h` | data do evento; destino e horário sugeridos |
 | 3. Roteiro | um bloco por P.E. (nome, endereço, Maps, Concentração/Briefing/Saída), o `🏁 Destino` e o roteiro do bonde | formulário; o roteiro é montado dos P.E. |
-| 4. Membros | ver abaixo | cadastro |
-| 5. Legenda | 🐯 Esposa, 👨‍👩‍👦 Família, ✅, 🚘 De carro, ⚠️, ❌ Desistência | fixo |
+| 4. Legenda | 🐯 Esposa, 👨‍👩‍👦 Família, ✅, 🚘 De carro, ⚠️, ❌ Não irei (Família, Trabalho) | fixo |
+| 5. Membros | ver abaixo | cadastro |
 | 6. Regras do clube | prazo e Respaldo RDI | padrão do clube, ou o que o Regional salvou |
 | 7. Atenção | checklist da moto e briefing do comboio | padrão do clube, ou o que o Regional salvou |
 | 8. Responsável | "Bora rodar!!!!!!", nome - cargo, contato | salvo na planilha |
@@ -1665,11 +1676,19 @@ app".
 
 **A lista de membros muda conforme o evento:**
 
-- **Regional (Bonde Regional):** sai **em branco**, com "Colocar NOME e
-  GRAU" e um bloco por divisão (5 linhas no Regional, 3 nas outras), e cada
-  integrante se coloca no grupo. A ordem dos blocos é a da chamada oficial —
-  Regional, Oeste, Recreio, Barra, Curicica, Taquara, Gardênia —, que **não**
-  é a do resto do app.
+- **Regional (Bonde Regional):** desde 29/11/2026 sai **com os nomes**: um
+  bloco por divisão, com os convocados dela em `1. Nome (Grau)`, na ordem
+  hierárquica. A divisão sem ninguém convocado continua com as linhas em
+  branco (5 no Regional, 3 nas outras). Até ali a lista saía toda em branco,
+  com "Colocar NOME e GRAU", e cada integrante se colocava no grupo. A ordem
+  dos blocos é a da chamada oficial — Regional, Oeste, Recreio, Barra,
+  Curicica, Taquara, Gardênia —, que **não** é a do resto do app.
+
+**A legenda vem antes da lista** (29/11/2026): o quadro 4 é a Legenda e o 5
+é Membros, pra quem lê a lista já saber o que cada emoji quer dizer. O
+"❌ Desistência" virou "❌ Não irei (Família, Trabalho)". O texto colado de
+volta continua sendo lido: o parser acha a lista pela linha "MEMBROS" e
+para na linha de pontos.
 - **Divisão:** os convocados daquela divisão, em `1. Nome (Grau)`, na ordem
   hierárquica. Quem é de fora da divisão não entra.
 

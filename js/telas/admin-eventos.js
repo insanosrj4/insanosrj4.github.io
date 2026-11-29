@@ -12,8 +12,8 @@ import { soAtivos } from '../dominio/movimentos.js';
 import { genId, state } from '../nucleo/estado.js';
 import { TIPO_HOME_IMAGEM } from '../nucleo/imagens.js';
 import { dataDoCampoOuAvisar, escapeHtml, formatDataBR, formatDataCurta, hexParaRgba, mostrarAviso, pastilhaQuando } from '../nucleo/util.js';
-import { camposDoEvento, chamadaParaGuardar, enderecoDoEvento, peVazio } from '../dominio/convocacao.js';
-import { botaoGerarRelatorio, campoData, seloConfirmados, subtituloDoEvento } from '../ui/comuns.js';
+import { camposDoEvento, chamadaParaGuardar, enderecoDoEvento, linhaDoBonde, peVazio } from '../dominio/convocacao.js';
+import { botaoGerarRelatorio, campoData, seloComando, seloConfirmados, subtituloDoEvento } from '../ui/comuns.js';
 import { caixa, guardarDigitado, quadro, quadroRoteiro, quadroTipo } from '../ui/quadros-chamada.js';
 import { renderDonutChart, segmentosDonutStatus } from '../ui/graficos.js';
 import { salvarOuAvisar } from '../dados/carregar.js';
@@ -121,6 +121,7 @@ export function renderAdminEventos() {
             <div style="min-width:0;">
               <div class="nome-evento-card">${escapeHtml(ev.nome)}${subtituloDoEvento(ev)}</div>
               <div class="meta-card-evento">
+                ${seloComando(ev)}
                 ${pastilhaQuando(ev)}
                 ${seloConfirmados(ev)}
                 <span>${memberCount} membros${ev.status === 'encerrado' ? '' : ' · Ativo'}</span>
@@ -236,11 +237,18 @@ function renderEventForm() {
     ${quadroTipo({
       campos: ch, attr: 'data-evc', categoria: destino,
       tipo: state.newEventTipo, acaoTipo: 'pick-tipo-evento',
+      comando: destino === 'regional' && f.eventoComando === true,
       tituloExtra: destino === 'regional' ? `
-        <label class="evento-regional-opcao" for="evento-regional" title="Marcado: este tipo de evento atende à obrigação de todas as divisões no mês.">
-          <input type="checkbox" id="evento-regional" data-evf="dispensaObrigatoriedade" ${f.dispensaObrigatoriedade !== false ? 'checked' : ''}>
-          <span>Evento regional</span>
-        </label>
+        <div class="evento-regional-opcoes">
+          <label class="evento-regional-opcao" for="evento-regional" title="Marcado: este tipo de evento atende à obrigação de todas as divisões no mês.">
+            <input type="checkbox" id="evento-regional" data-evf="dispensaObrigatoriedade" ${f.dispensaObrigatoriedade !== false ? 'checked' : ''}>
+            <span>Evento regional</span>
+          </label>
+          <label class="evento-regional-opcao" for="evento-comando" title="Marcado: evento que junta várias regionais. Conta igual a um evento do Regional; só o nome muda pra Evento de Comando.">
+            <input type="checkbox" id="evento-comando" data-evf="eventoComando" ${f.eventoComando === true ? 'checked' : ''}>
+            <span>Evento de Comando</span>
+          </label>
+        </div>
       ` : ''
     })}
 
@@ -297,7 +305,15 @@ function renderEventForm() {
 // digitado no formulario de evento; devolve true se o campo era dele.
 export function aoDigitarNoFormulario(el) {
   if (!state.newEventForm || !el.dataset) return false;
-  if (el.dataset.evf) { state.newEventForm[el.dataset.evf] = el.type === 'checkbox' ? el.checked : el.value; return true; }
+  if (el.dataset.evf) {
+    state.newEventForm[el.dataset.evf] = el.type === 'checkbox' ? el.checked : el.value;
+    // A linha do bonde no quadro 1 acompanha a caixa, sem redesenhar a tela.
+    if (el.dataset.evf === 'eventoComando') {
+      const linha = document.querySelector('#app .chamada-auto');
+      if (linha) linha.textContent = linhaDoBonde('regional', el.checked);
+    }
+    return true;
+  }
   if (el.classList && el.classList.contains('new-event-checkbox')) {
     if (el.checked) state.newEventSelected.add(el.dataset.id);
     else state.newEventSelected.delete(el.dataset.id);
@@ -343,6 +359,7 @@ function abrirFormulario(ev) {
     horario: ev ? ev.horario || '' : '',
     outros: ev ? ev.outros || '' : '',
     dispensaObrigatoriedade: !(ev && ev.chamada && ev.chamada.dispensaObrigatoriedade === false),
+    eventoComando: !!(ev && ev.chamada && ev.chamada.eventoComando === true),
     // Onde o evento fica (so o Regional escolhe; ver destinoDoEvento).
     categoria: ev ? ev.categoria || state.adminEscopo : state.adminEscopo,
   };
@@ -420,7 +437,7 @@ export function renderAdminRelatorio() {
         <div class="member-head" ${carregado ? `data-action="toggle-report-event" data-id="${ev.id}"` : ''}>
           <div style="min-width:0;">
             <div class="nome-evento-card">${escapeHtml(ev.nome)}${subtituloDoEvento(ev)}</div>
-            <div style="color:var(--text-muted); font-size:12px; margin-top:5px;">${total} membros aptos${percentual !== null ? ` · <b style="color:var(--white-strong);">${percentual}% de presença</b>` : ''}</div>
+            <div style="color:var(--text-muted); font-size:12px; margin-top:5px;">${seloComando(ev)}${total} membros aptos${percentual !== null ? ` · <b style="color:var(--white-strong);">${percentual}% de presença</b>` : ''}</div>
           </div>
           ${dataDoCard(ev, true)}
           <span style="color:var(--text-muted); font-size:19px;">${carregado ? (isOpen ? '−' : '+') : ''}</span>
@@ -617,6 +634,9 @@ export const acoes = {
     const categoria = antigo ? antigo.categoria || state.adminEscopo : destinoDoEvento();
     const chamada = chamadaParaGuardar(state.newEventChamada);
     if (categoria === 'regional') chamada.dispensaObrigatoriedade = f.dispensaObrigatoriedade !== false;
+    // Evento de Comando: só no Regional. Num evento de divisão a marca sai.
+    if (categoria === 'regional' && f.eventoComando === true) chamada.eventoComando = true;
+    else delete chamada.eventoComando;
     // A reuniao dos sociais (Painel Social) nunca vale pela Reuniao do mes
     // das divisoes, mesmo que alguem marque a caixa ao editar.
     if (chamada.reuniaoSociais) chamada.dispensaObrigatoriedade = false;

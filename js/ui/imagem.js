@@ -7,7 +7,7 @@
 // e imagens carregando). Gerando antes e compartilhando no toque do botao
 // da previa, o compartilhamento funciona em todo celular.
 
-import { divisoesSemRegional, emojiTipoEvento, escopoPorChave, escoposEmOrdemDeExibicao, somaJustificadas } from '../nucleo/config.js';
+import { divisoesSemRegional, emojiTipoEvento, escoposEmOrdemDeExibicao, somaJustificadas } from '../nucleo/config.js';
 import { IMG_FUNDO, LOGO_SRC } from '../nucleo/imagens.js';
 import { diaDaSemana, formatDataBR, mostrarAviso } from '../nucleo/util.js';
 import { formatReais, nomeCurtoDoMes, nomeDoMes } from '../dominio/caixinha.js';
@@ -18,6 +18,7 @@ import { CONTEXTO_DOS_MESES, LEGENDA_CONTEXTO, MESES_NOMES, acoesDoMes, ehEscolh
 import { divisaoCurta, soFalta } from '../dominio/funcoes-especiais.js';
 import { resumoGrauV } from '../dominio/movimentos.js';
 import { posicoesDoPodio } from './comuns.js';
+import { nomeDaOrigemDoEvento } from '../dominio/status.js';
 
 const L = 1080, A = 1350; // retrato 4:5, o formato que o WhatsApp mostra maior
 const COR = {
@@ -264,7 +265,7 @@ export async function imagemResultadoEvento(ev, contagem) {
   // `origem` troca a divisao pelo nome da funcao nos eventos de Batedor e
   // Caveira, que nao tem divisao nem tipo.
   const meta = [ev.tipo ? `${emojiTipoEvento(ev.tipo)} ${ev.tipo}` : '', [diaDaSemana(ev.data), ev.data ? formatDataBR(ev.data) : ''].filter(Boolean).join(', '),
-    ev.origem || escopoPorChave(ev.categoria).nome].filter(Boolean).join('  ·  ');
+    ev.origem || nomeDaOrigemDoEvento(ev)].filter(Boolean).join('  ·  ');
   y = textoCentral(ctx, meta, y + 6, 40, 960);
 
   // A rosca: as tres fatias na ordem do app (confirmado, justificada, nao

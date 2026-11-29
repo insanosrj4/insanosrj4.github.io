@@ -2,7 +2,7 @@
 
 import { agruparNomesPorDivisaoParaTexto, agruparStatsPorDivisao } from './divisoes.js';
 import { formatKg } from './doacoes.js';
-import { getReportGroups } from './status.js';
+import { ehEventoDeComando, getReportGroups } from './status.js';
 import { STATUS, STATUS_JUSTIFICADOS, divisoesSemRegional, escoposEmOrdemDeExibicao } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { formatDataBR } from '../nucleo/util.js';
@@ -23,6 +23,7 @@ export function buildReportText(ev) {
   const lines = [];
   lines.push(parcial ? '📋 RELATÓRIO PARCIAL DE PRESENÇA' : '📋 RELATÓRIO DE PRESENÇA');
   lines.push(ev.nome);
+  if (ehEventoDeComando(ev)) lines.push('Evento de Comando');
   if (ev.data) lines.push('🗓️ ' + formatDataBR(ev.data));
   if (ev.endereco) lines.push('📍 ' + ev.endereco);
   lines.push('');

@@ -46,14 +46,14 @@ function campo(campos, attr, chave, rotulo, dica, linhas) {
 
 // Quadro 1. `tipo` e a ação dos chips vêm de fora: na chamada o tipo é um
 // campo dela, no evento é o tipo do próprio evento.
-export function quadroTipo({ campos, attr, categoria, tipo, acaoTipo, tituloExtra }) {
+export function quadroTipo({ campos, attr, categoria, tipo, acaoTipo, tituloExtra, comando }) {
   return quadro(1, 'Tipo de chamada', `
     <div class="chip-grid wide" style="margin-bottom:12px;">
       ${TIPOS_EVENTO.map(t => `
         <button class="chip-option ${tipo === t ? 'active' : ''}" data-action="${acaoTipo}" data-value="${escapeHtml(t)}">${emojiTipoEvento(t)} ${escapeHtml(t)}</button>
       `).join('')}
     </div>
-    <div class="info-line chamada-auto">${escapeHtml(linhaDoBonde(categoria))}</div>
+    <div class="info-line chamada-auto">${escapeHtml(linhaDoBonde(categoria, comando))}</div>
     ${campo(campos, attr, 'subtitulo', 'Subtítulo', 'Se ficar em branco, vai o nome do evento')}
   `, 'O tipo vai no topo e a linha do bonde logo abaixo.', tituloExtra);
 }

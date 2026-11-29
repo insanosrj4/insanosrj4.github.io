@@ -13,16 +13,14 @@ import { paramsDeEvento } from '../fila/presenca.js';
 import { textoCalendario } from '../dominio/calendario-texto.js';
 import { imagensCalendario } from '../ui/calendario-imagem.js';
 import { mostrarPreviaImagem } from '../ui/imagem.js';
+import { ehEventoDeComando, nomeCurtoDaOrigem, nomeDaOrigemDoEvento } from '../dominio/status.js';
 
 // Tela "Calendario" - escolhe a divisao/regional (sem PIN, igual Eventos),
 // depois mostra a grade do mes daquele escopo. Por enquanto so mostra os
 // dias - o que cada dia vai destacar (eventos, etc.) fica pra depois.
 
 // O nome curto de quem criou o evento, pro quadradinho do dia: "Regional",
-// "Barra", "Gardênia" (sem o " - RJ4", que nao caberia).
-function nomeDaOrigem(categoria) {
-  return categoria === 'regional' ? 'Regional' : escopoPorChave(categoria).nome.split(' - ')[0];
-}
+// "Barra", "Gardênia", "Comando" - ver nomeCurtoDaOrigem (dominio/status.js).
 
 export function renderCalendarioDivisoes(app) {
   renderEscolhaDivisao(app, {
@@ -75,7 +73,7 @@ export function renderCalendario(app) {
           // divisao do calendario aberto (decisao do clube, 19/10/2026 -
           // antes so aparecia o de outra origem, e o evento da propria
           // divisao ficava so com o emoji).
-          const nomeOrigem = tipo ? nomeDaOrigem(marcacao.origem) : '';
+          const nomeOrigem = tipo ? nomeCurtoDaOrigem(marcacao.origem, marcacao.comando) : '';
           return `
             <div class="calendario-dia${ehHoje(dia) ? ' calendario-dia-hoje' : ''}${tipo ? ' tem-evento calendario-dia-clicavel' : ''}${dataIso === state.calendarioDiaAberto ? ' calendario-dia-selecionado' : ''}" style="${estilo}" ${tipo ? `data-action="calendario-ver-dia" data-value="${dataIso}"` : ''} title="${tipo ? escapeHtml(tipo + (nomeOrigem ? ' - ' + nomeOrigem : '')) : ''}">
               <span class="calendario-dia-numero">${dia}</span>
@@ -122,7 +120,7 @@ function folhaDoDia(marcacoes) {
       <div class="folha-alca"></div>
       <div class="folha-data">${escapeHtml(diaDaSemana(dataIso))}, ${dia} de ${NOMES_MESES[mes - 1].toLowerCase()} de ${ano}</div>
       ${eventos.map(ev => {
-        const detalhe = [ev.horario, escopoPorChave(ev.categoria).nome].filter(Boolean).map(escapeHtml).join(' · ');
+        const detalhe = [ev.horario, nomeDaOrigemDoEvento(ev)].filter(Boolean).map(escapeHtml).join(' · ');
         return `<div class="folha-evento">
         <div class="folha-tipo">${ev.tipo ? `${emojiTipoEvento(ev.tipo)} ${escapeHtml(ev.tipo)}` : 'Evento'}</div>
         <div class="folha-nome">${escapeHtml(ev.nome)}${subtituloDoEvento(ev)}</div>
@@ -239,7 +237,7 @@ function conteudoCalendarioOrganizarEditar() {
           if (tipo) classes.push('calendario-dia-clicavel', 'tem-evento');
           if (dataIso === dataSelecionada) classes.push('calendario-dia-selecionado');
           // Sempre o nome de quem criou o evento, como na grade principal.
-          const nomeOrigem = tipo ? nomeDaOrigem(evento.categoria) : '';
+          const nomeOrigem = tipo ? nomeCurtoDaOrigem(evento.categoria, ehEventoDeComando(evento)) : '';
           return `
             <div class="${classes.join(' ')}" style="${estilo}" ${tipo ? `data-action="calendario-editar-selecionar-dia" data-value="${dataIso}"` : ''} title="${tipo ? escapeHtml(tipo + (nomeOrigem ? ' - ' + nomeOrigem : '')) : ''}">
               <span class="calendario-dia-numero">${dia}</span>
@@ -261,7 +259,7 @@ function renderCalendarioEditorPainel(evento) {
   const tipo = evento.tipo;
   // De qual divisao e o evento, sempre - pra nao confundir "excluir o
   // evento errado" com um parecido de outra origem.
-  const origemTexto = ` (${nomeDaOrigem(evento.categoria)})`;
+  const origemTexto = ` (${nomeCurtoDaOrigem(evento.categoria, ehEventoDeComando(evento))})`;
   const titulo = `${emojiTipoEvento(tipo)} ${escapeHtml(tipo)} - ${dia}/${mes}/${ano}${escapeHtml(origemTexto)}`;
   if (state.calendarioAjustandoData) {
     return `

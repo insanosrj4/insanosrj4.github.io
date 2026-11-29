@@ -9,8 +9,8 @@
 //   2. Informações       destino, data, horário
 //   3. Roteiro           os P.E., o destino final e o roteiro do bonde,
 //                        montado dos P.E. (cada trecho com as próprias vias)
-//   4. Membros           regional: em branco por divisão; divisão: os convocados
-//   5. Legenda           fixo
+//   4. Legenda           fixo (vem antes da lista, pra ler os emojis dela)
+//   5. Membros           os convocados em Nome (Grau); no regional, por divisão
 //   6. Regras do clube   padrão do clube; o Regional pode personalizar
 //   7. Atenção           idem (checklist da moto + briefing do comboio)
 //   8. Responsável       quem assina, salvo por divisão na planilha
@@ -32,10 +32,11 @@ const MOTOS = [
   '     🏍️       🏍️       🏍️       🏍️',
 ];
 
-// Quantas linhas em branco cada bloco ganha na lista do Bonde Regional.
+// Quantas linhas em branco ganha, na lista do Bonde Regional, o bloco de uma
+// divisão sem ninguém convocado (pra quem quiser se colocar à mão).
 const LINHAS_EM_BRANCO = { regional: 5, divisao: 3 };
 
-// Os blocos fixos (quadros 5, 6 e 7). A tela mostra estes mesmos textos,
+// Os blocos fixos (quadros 4, 6 e 7). A tela mostra estes mesmos textos,
 // então corrigir uma palavra aqui corrige nos dois lugares.
 export const LEGENDA = [
   '🐯 Esposa',
@@ -43,7 +44,7 @@ export const LEGENDA = [
   '✅ Confirmado',
   '🚘 De carro',
   '⚠️ Aguardando confirmação',
-  '❌ Desistência',
+  '❌ Não irei (Família, Trabalho)',
 ];
 export const REGRAS = [
   'Prazo para a justificativa: 1 dia antes do evento.',
@@ -91,10 +92,13 @@ function tituloDoBloco(escopo) {
   return escopo.chave === 'regional' ? 'REGIONAL' : 'Divisão ' + nomeCurto(escopo);
 }
 
-// A linha do bonde, logo abaixo do tipo.
-export function linhaDoBonde(categoria) {
+// A linha do bonde, logo abaixo do tipo. O Evento de Comando (só no
+// Regional) troca o "BONDE REGIONAL - RJ4".
+export function linhaDoBonde(categoria, comando) {
   const e = escopoPorChave(categoria);
-  const texto = e.chave === 'regional' ? 'BONDE REGIONAL - RJ4' : 'DIVISÃO ' + e.nome.toUpperCase();
+  const texto = e.chave === 'regional'
+    ? (comando ? 'EVENTO DE COMANDO' : 'BONDE REGIONAL - RJ4')
+    : 'DIVISÃO ' + e.nome.toUpperCase();
   return `⚙️ ${texto} ⚙️`;
 }
 
@@ -228,8 +232,9 @@ export function camposDoEvento(ev) {
 // convocacao - editar o evento ou a chamada tem que manter as tres:
 //   dispensaObrigatoriedade: a caixa "Evento regional";
 //   reuniaoSociais: a reuniao do Social Regional com os sociais (Painel Social);
-//   foraDoRank: fora de toda conta de presenca (ver contaNoRank).
-export const METADADOS_DO_EVENTO = ['dispensaObrigatoriedade', 'reuniaoSociais', 'foraDoRank'];
+//   foraDoRank: fora de toda conta de presenca (ver contaNoRank);
+//   eventoComando: a caixa "Evento de Comando" (ver ehEventoDeComando).
+export const METADADOS_DO_EVENTO = ['dispensaObrigatoriedade', 'reuniaoSociais', 'foraDoRank', 'eventoComando'];
 
 export function chamadaParaGuardar(campos) {
   const c = campos || {};
@@ -306,7 +311,7 @@ function quadroTipo(ev, c) {
   const emoji = emojiTipoEvento(tipo);
   return [
     ...(tipo ? [[emoji, tipo.toUpperCase(), emoji].filter(Boolean).join(' ')] : []),
-    linhaDoBonde(ev.categoria), '',
+    linhaDoBonde(ev.categoria, c.eventoComando === true), '',
     ...(c.subtitulo ? [String(c.subtitulo).trim()] : []),
     ...MOTOS,
   ];
@@ -401,27 +406,26 @@ function quadroRoteiro(c) {
   return fora;
 }
 
-// Bonde Regional: a lista sai EM BRANCO, um bloco por divisão, e cada
-// integrante se coloca no grupo. Evento de divisão: os convocados daquela
-// divisão, em "Nome (Grau)", na ordem hierárquica.
+// Os convocados, em "Nome (Grau)", na ordem hierárquica. Evento de divisão:
+// os daquela divisão. Bonde Regional (desde 29/11/2026; antes saía em
+// branco): um bloco por divisão, na ordem da chamada oficial; o bloco de
+// quem não tem ninguém convocado sai com as linhas em branco de antes.
 export function quadroMembros(ev, membros) {
+  const linhas = lista => ordenarPorHierarquia(lista).map((m, i) => `${i + 1}. ${m.nome}${m.grau ? ` (${m.grau})` : ''}`);
   if (ehRegional(ev.categoria)) {
-    const fora = ['👥 MEMBROS 👥', 'Colocar NOME e GRAU'];
-    // A ordem dos blocos é a da chamada oficial (escoposNaOrdemOficial).
+    const fora = ['👥 MEMBROS 👥'];
     escoposNaOrdemOficial().forEach(e => {
-      const n = e.chave === 'regional' ? LINHAS_EM_BRANCO.regional : LINHAS_EM_BRANCO.divisao;
+      const daDivisao = (membros || []).filter(m => m.divisao === e.nome);
       fora.push('', tituloDoBloco(e));
+      if (daDivisao.length) { fora.push(...linhas(daDivisao)); return; }
+      const n = e.chave === 'regional' ? LINHAS_EM_BRANCO.regional : LINHAS_EM_BRANCO.divisao;
       for (let i = 1; i <= n; i++) fora.push(`${i}.`);
     });
     return fora;
   }
   const e = escopoPorChave(ev.categoria);
   const daDivisao = (membros || []).filter(m => m.divisao === e.nome);
-  return [
-    '👥 MEMBROS 👥', '',
-    tituloDoBloco(e),
-    ...ordenarPorHierarquia(daDivisao).map((m, i) => `${i + 1}. ${m.nome}${m.grau ? ` (${m.grau})` : ''}`),
-  ];
+  return ['👥 MEMBROS 👥', '', tituloDoBloco(e), ...linhas(daDivisao)];
 }
 
 // Campo vazio sai como "(nome)" / "(telefone)": um espaço em branco visível
@@ -443,8 +447,8 @@ export function montarConvocacao(ev, membros, campos, responsavel, textos) {
     quadroTipo(ev, c),
     quadroInformacoes(ev, c),
     quadroRoteiro(c),
-    quadroMembros(ev, membros),
     LEGENDA,
+    quadroMembros(ev, membros),
     textoEfetivo(textos, 'regras'),
     textoEfetivo(textos, 'atencao'),
   ].filter(q => q.some(l => l));

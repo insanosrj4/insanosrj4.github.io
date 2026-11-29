@@ -546,18 +546,24 @@ confere('a segunda linha do nome do P.E. fica embaixo dele',
 confere('os horários do P.E. no formato 06:00h',
   ['⏰ Concentração: 06:00h', '⏰ Briefing: 06:30h', '⏰ Saída: 07:00h'].every(l => linhasReg.includes(l)), true);
 confere('o destino final', linhasReg.includes('🏁 Destino: Bandas Bar - Paraíba do Sul'), true);
-// A lista do Bonde Regional sai em branco, cada integrante se coloca no grupo
-// - nem o Bull, que é do Regional e está no cadastro, entra.
-confere('a lista sai em branco (ninguém do cadastro entra)', textoReg.includes('Bull (V)'), false);
+// Desde 29/11/2026 a lista do Bonde Regional sai com os nomes, um bloco
+// por divisão; a divisão sem ninguém convocado continua com linhas em branco.
 const blocos = linhasReg.filter(l => /^(REGIONAL|Divisão .+)$/.test(l));
 confere('as divisões na ordem da chamada oficial', blocos,
   ['REGIONAL', 'Divisão Oeste', 'Divisão Recreio', 'Divisão Barra', 'Divisão Curicica', 'Divisão Taquara', 'Divisão Gardênia']);
 const iReg = linhasReg.indexOf('REGIONAL');
 const iOeste = linhasReg.indexOf('Divisão Oeste');
-confere('o Regional ganha 5 linhas, as divisões 3',
-  [linhasReg.slice(iReg + 1, iReg + 7), linhasReg.slice(iOeste + 1, iOeste + 5)],
-  [['1.', '2.', '3.', '4.', '5.', ''], ['1.', '2.', '3.', '']]);
-confere('a legenda nova', ['🐯 Esposa', '👨‍👩‍👦 Família', '🚘 De carro', '❌ Desistência'].every(l => linhasReg.includes(l)), true);
+const iBarraReg = linhasReg.indexOf('Divisão Barra');
+confere('o Regional com os convocados dele, em Nome (Grau)', linhasReg.slice(iReg + 1, iReg + 3), ['1. Bull (V)', '']);
+confere('a Barra com os convocados, na ordem hierárquica', linhasReg.slice(iBarraReg + 1, iBarraReg + 8),
+  ['1. Costa (VI)', '2. Tedboy (VI)', '3. Bravo (VI)', '4. Fabio Big (VIII)', '5. Mórbius (IX)', '6. China (X)', '']);
+confere('divisão sem convocado: 3 linhas em branco', linhasReg.slice(iOeste + 1, iOeste + 5), ['1.', '2.', '3.', '']);
+confere('sem a linha "Colocar NOME e GRAU"', linhasReg.includes('Colocar NOME e GRAU'), false);
+const regionalSemNinguem = montarConvocacao(evRegional, rosterTeste.filter(m => m.id !== '7'), camposReg, respBull).split('\n');
+const iRegVazio = regionalSemNinguem.indexOf('REGIONAL');
+confere('Regional sem convocado: 5 linhas em branco', regionalSemNinguem.slice(iRegVazio + 1, iRegVazio + 7), ['1.', '2.', '3.', '4.', '5.', '']);
+confere('a legenda nova', ['🐯 Esposa', '👨‍👩‍👦 Família', '🚘 De carro', '❌ Não irei (Família, Trabalho)'].every(l => linhasReg.includes(l)), true);
+confere('a legenda vem antes da lista', linhasReg.indexOf('🐯 Esposa') < linhasReg.indexOf('👥 MEMBROS 👥'), true);
 confere('regras, atenção e briefing', ['Respaldo RDI', '⚠️ ATENÇÃO ⚠️', '⚫ BRIEFING ⚫'].every(l => linhasReg.includes(l)), true);
 confere('fecha com o responsável salvo', linhasReg.slice(-5),
   ['Bora rodar!!!!!! 🏍️🌪️', '', 'Informações:', 'Bull - Operacional RJ4', 'Contato: 21 90000-0000']);
@@ -700,7 +706,9 @@ confere('convocação colada: Saúde e Viagem viram as justificativas certas',
   ['saude', 'viagem', 'saude', 'infracional']);
 
 const lidoReg = parseConvocacaoTexto(textoReg, hojeTeste);
-confere('Bonde Regional em branco: lista vazia, sem aviso', [lidoReg.membrosParsed.length, lidoReg.avisos], [0, []]);
+confere('Bonde Regional com nomes: volta cada um, com a divisão, sem aviso',
+  [lidoReg.membrosParsed.map(m => `${m.nomeTexto}/${m.divisaoTexto}`), lidoReg.avisos],
+  [['Bull/Regional', 'Costa/Divisão Barra', 'Tedboy/Divisão Barra', 'Bravo/Divisão Barra', 'Fabio Big/Divisão Barra', 'Mórbius/Divisão Barra', 'China/Divisão Barra'], []]);
 confere('Bonde Regional: o tipo volta', lidoReg.evento.tipo, 'Ação Social');
 
 log('');
@@ -801,6 +809,33 @@ log('=== relatório do evento: regionais no topo, depois as divisões por hierar
     ['- Abel (V)', '- Zeca (V)', '- Tigre (IV)', '- Bull (VI)', '- Lobo (VI)', '- Urso (VIII)']);
   confere('e nos que não puderam ir, com o motivo', texto.includes('- Gato (X) (Família)'), true);
   st.roster = rosterAntes;
+}
+
+log('');
+log('=== Evento de Comando: um evento regional com outro nome ===');
+{
+  // Pedido do Social Regional (29/11/2026): evento que junta várias
+  // regionais. Conta igual ao regional; só o nome muda.
+  const S = await import(url('dominio/status.js'));
+  const { buildReportText } = await import(url('dominio/relatorio-texto.js'));
+  const { textoCalendario } = await import(url('dominio/calendario-texto.js'));
+  const comando = { id: 'k1', nome: 'Encontro do Comando', tipo: 'Bate e Volta', data: '2026-12-06', categoria: 'regional',
+    status: 'encerrado', memberIds: [], chamada: { eventoComando: true } };
+  const regionalComum = { ...comando, id: 'k2', chamada: {} };
+  confere('é Comando só com a marca e no Regional',
+    [S.ehEventoDeComando(comando), S.ehEventoDeComando(regionalComum), S.ehEventoDeComando({ ...comando, categoria: 'barra' })], [true, false, false]);
+  confere('o nome da origem', [S.nomeDaOrigemDoEvento(comando), S.nomeDaOrigemDoEvento(regionalComum)], ['Evento de Comando', 'Regional RJ4']);
+  confere('o nome curto do calendário', [S.nomeCurtoDaOrigem('regional', true), S.nomeCurtoDaOrigem('regional', false), S.nomeCurtoDaOrigem('barra', false)],
+    ['Comando', 'Regional', 'Barra']);
+  confere('a marca sobrevive ao salvar e reabrir a chamada', camposDoEvento({ ...evRegional, chamada: chamadaParaGuardar({ eventoComando: true }) }).eventoComando, true);
+  const chamadaComando = montarConvocacao(evRegional, rosterTeste, { ...camposReg, eventoComando: true }, respBull).split('\n');
+  confere('a chamada abre com EVENTO DE COMANDO', chamadaComando[1], '⚙️ EVENTO DE COMANDO ⚙️');
+  confere('a lista continua a do regional, por divisão', chamadaComando.includes('Divisão Oeste'), true);
+  const rel = buildReportText(comando).split('\n');
+  confere('o relatório do evento diz Evento de Comando', rel.slice(1, 3), ['Encontro do Comando', 'Evento de Comando']);
+  confere('o regional comum continua sem essa linha', buildReportText(regionalComum).includes('Evento de Comando'), false);
+  confere('no calendário do WhatsApp', textoCalendario({ ano: 2026, mes: 11, escopo: 'regional', eventos: [comando], diasVazios: false }).split('\n').slice(-1),
+    ['🏍️ Evento de Comando: *ENCONTRO DO COMANDO*']);
 }
 
 log('');
