@@ -33,6 +33,11 @@ export const TIPOS_SANGUE = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 // esses dois textos no lugar do complemento e do telefone residencial.
 export const SEM_COMPLEMENTO = 'Não tem';
 export const SEM_TELEFONE = 'Não tenho';
+// A CNH (30/11/2026): as categorias como vem impressas na carteira, e a
+// caixinha de quem nao tem (marcada, a categoria some). O Code.gs tem as
+// mesmas duas (ADMISSAO_CNH_CATEGORIAS, ADMISSAO_SEM_CNH).
+export const CATEGORIAS_CNH = ['A', 'B', 'AB', 'C', 'D', 'E', 'AC', 'AD', 'AE'];
+export const SEM_CNH = 'Não tenho CNH';
 
 // As 8 partes da ficha (a 6, Saude, desde 25/11/2026). Cada campo:
 //   tipo  - texto, cpf, data, cep, uf, telefone, email, numero, escolha
@@ -44,6 +49,8 @@ export const SEM_TELEFONE = 'Não tenho';
 //           riscado e o valor e esse texto, que vai assim pra planilha
 //           (complemento e telefone residencial, 14/11/2026)
 //   soSe  - so aparece (e so e cobrado) quando outro campo tem aquele valor
+//   naoSe - o contrario: some (e nao e cobrado) quando outro campo tem
+//           aquele valor (a categoria da CNH com o "Não tenho CNH" marcado)
 // A ordem dos campos aqui e a ordem na tela e na planilha.
 export const PARTES_FICHA = [
   { titulo: '1. Identificação', campos: [
@@ -53,6 +60,9 @@ export const PARTES_FICHA = [
     { chave: 'rg', rotulo: 'RG (número)', tipo: 'texto', obrig: true, max: 20 },
     { chave: 'nascimento', rotulo: 'Data de nascimento', tipo: 'data', obrig: true, auto: 'bday' },
     { chave: 'profissao', rotulo: 'Profissão', tipo: 'texto', obrig: true, max: 60, auto: 'organization-title' },
+    // A CNH (30/11/2026): o numero em texto livre (decisao do clube).
+    { chave: 'cnhNumero', rotulo: 'Número da CNH', tipo: 'texto', obrig: true, max: 20, sem: SEM_CNH },
+    { chave: 'cnhCategoria', rotulo: 'Categoria da CNH', tipo: 'escolha', opcoes: CATEGORIAS_CNH, obrig: true, naoSe: ['cnhNumero', SEM_CNH] },
   ] },
   { titulo: '2. Veículos', campos: [
     { chave: 'moto', rotulo: 'Possui moto?', tipo: 'escolha', opcoes: SIM_NAO, obrig: true, meia: true },
@@ -173,8 +183,10 @@ export const cepValido = (v) => soDigitos(v).length === 8;
 export const emailValido = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
 
 // O campo aparece? So quando a condicao dele bate (parcelas so no
-// Parcelado, quem indicou so no Indicado).
+// Parcelado, quem indicou so no Indicado), e nao quando a do naoSe bate (a
+// categoria da CNH some com o "Não tenho CNH").
 export function campoVisivel(campo, valores) {
+  if (campo.naoSe && valores[campo.naoSe[0]] === campo.naoSe[1]) return false;
   return !campo.soSe || valores[campo.soSe[0]] === campo.soSe[1];
 }
 

@@ -1204,6 +1204,17 @@ dizendo o que vai acontecer.
   Não). Ficha de antes da parte 6 deixa esses campos em branco.
 - **Precisa do Code.gs na versão `2026-11-25-admissao-aprovado`, publicado
   antes do app.**
+- **CNH** (30/11/2026, pedido do Social Regional): na tela, na parte
+  **1. Identificação**, logo depois de Profissão: "Número da CNH" (texto
+  livre, até 20) com a caixinha **"Não tenho CNH"**, e "Categoria da CNH" em
+  botões (A, B, AB, C, D, E, AC, AD, AE). Marcar "Não tenho CNH" esconde a
+  categoria (`naoSe`, em `campoVisivel`: o contrário do `soSe`). Na planilha
+  são as 2 **últimas** colunas (`CNH Numero`, `CNH Categoria`, depois da
+  saúde; `ADMISSAO_CHAVES_CNH`), pra as fichas já gravadas não se
+  desalinharem. Ficha de antes fica com elas em branco; o ✏️ Editar de um app
+  antigo (que não manda a CNH) mantém a que estava. Não vai pra carteirinha:
+  fica só na ficha (📝 Ficha de cadastro), como CPF e RG. **Precisa do Code.gs
+  `2026-11-30-cnh-ficha` publicado antes do app.**
 
 ## 🗂️ A página da Mesa (os pretendentes fora do app)
 

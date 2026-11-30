@@ -193,6 +193,11 @@ function ligarEventos() {
     }
     blocoCampo.classList.toggle('sem-valor', e.target.checked);
     limparErro(chave);
+    // O campo que some com o "não tem" marcado (a categoria da CNH).
+    CAMPOS_FICHA.filter(c => c.naoSe && c.naoSe[0] === chave).forEach(c => {
+      const outro = raiz.querySelector(`[data-bloco="${c.chave}"]`);
+      if (outro) { outro.hidden = e.target.checked; limparErro(c.chave); }
+    });
     if (!e.target.checked) entrada.focus();
   });
   form.addEventListener('submit', (e) => { e.preventDefault(); enviar(); });

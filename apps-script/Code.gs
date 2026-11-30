@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-11-27-atualizar-cadastro';
+var VERSAO = '2026-11-30-cnh-ficha';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -276,7 +276,10 @@ var CAB_PRETENDENTES = ['ID', 'Divisao', 'Situacao', 'Enviado em', 'Atualizado e
   'ID Membro',
   // 25/11/2026: a saude (parte 6 da ficha), pra o Aprovado ja deixar a
   // carteirinha completa. No fim, pra aba() criar as colunas sozinha.
-  'Tipo Sanguineo', 'Convenio', 'Convenio Qual', 'Alergia', 'Alergia Qual', 'Condicao', 'Condicao Qual'];
+  'Tipo Sanguineo', 'Convenio', 'Convenio Qual', 'Alergia', 'Alergia Qual', 'Condicao', 'Condicao Qual',
+  // 30/11/2026: a CNH (na tela, na parte 1. Identificacao). No fim, pelo
+  // mesmo motivo da saude: as fichas ja gravadas nao se desalinham.
+  'CNH Numero', 'CNH Categoria'];
 
 // Na planilha fica o rotulo legivel; o app continua falando em chaves.
 var STATUS_ROTULO = {
@@ -2973,6 +2976,10 @@ var ADMISSAO_PARCELAS_MAX = 10;
 // A caixinha "Nao tenho" do telefone residencial (o "Nao tem" do complemento
 // passa como texto comum). O mesmo texto de SEM_TELEFONE no app.
 var ADMISSAO_SEM_TELEFONE = 'Não tenho';
+// A CNH (30/11/2026): as categorias como vem impressas na carteira, e o texto
+// da caixinha "Não tenho CNH" (marcada, a categoria fica vazia).
+var ADMISSAO_CNH_CATEGORIAS = ['A', 'B', 'AB', 'C', 'D', 'E', 'AC', 'AD', 'AE'];
+var ADMISSAO_SEM_CNH = 'Não tenho CNH';
 var ADMISSAO_ORIGENS = ['Redes Sociais', 'Ação Social', 'Expansão', 'Evento', 'Indicado'];
 var ADMISSAO_UFS = ['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB',
   'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO'];
@@ -3032,7 +3039,7 @@ function receberFichaAdmissao(p) {
   }
   // Desde 25/11/2026 a ficha ja entra Em analise (o "Novo" saiu): a mesa
   // ja comeca a lancar no sistema do clube assim que ela chega.
-  gravarLinhaComoTexto(s, s.getLastRow() + 1, [novoId(), divisao, SITUACAO_PRETENDENTE_ANALISE, agora(), ''].concat(campos.valores, [''], campos.saude));
+  gravarLinhaComoTexto(s, s.getLastRow() + 1, [novoId(), divisao, SITUACAO_PRETENDENTE_ANALISE, agora(), ''].concat(campos.valores, [''], campos.saude, campos.cnh || ['', '']));
   return { ok: true };
 }
 
@@ -3108,7 +3115,17 @@ function camposDaFicha(p) {
       .concat(simNaoQual('convenio', 'Convenio', 80), simNaoQual('alergia', 'Alergia', 150), simNaoQual('condicao', 'Condicao de saude', 150));
   }
 
-  return { cpf: cpf, valores: valores, saude: saude };
+  // A CNH (30/11/2026): o numero (texto livre) e a categoria, ou "Não tenho
+  // CNH" e a categoria vazia. A pagina antiga (sem a CNH) nao manda o
+  // numero: cnh fica null, e quem grava decide (ficha nova: em branco; o
+  // Editar: mantem a que estava).
+  var cnh = null;
+  if (p.cnhNumero !== undefined && p.cnhNumero !== null && String(p.cnhNumero) !== '') {
+    cnh = String(p.cnhNumero) === ADMISSAO_SEM_CNH ? [ADMISSAO_SEM_CNH, '']
+      : [texto('cnhNumero', 20, 'Numero da CNH'), escolha('cnhCategoria', ADMISSAO_CNH_CATEGORIAS, 'Categoria da CNH')];
+  }
+
+  return { cpf: cpf, valores: valores, saude: saude, cnh: cnh };
 }
 
 // ---------- PRETENDENTES (o card do organizador) ----------
@@ -3137,6 +3154,9 @@ var COL_PRETENDENTE_MEMBRO = 34;
 // A saude (25/11/2026) vem depois do ID Membro, nesta ordem: ADMISSAO_CHAVES
 // e as colunas 5 a 33, e estas as 35 a 41. No app, a parte 6 da ficha.
 var ADMISSAO_CHAVES_SAUDE = ['tipoSanguineo', 'convenio', 'convenioQual', 'alergia', 'alergiaQual', 'condicao', 'condicaoQual'];
+// A CNH (30/11/2026) vem depois da saude: colunas 42 e 43.
+var ADMISSAO_CHAVES_CNH = ['cnhNumero', 'cnhCategoria'];
+var COL_PRETENDENTE_CNH = COL_PRETENDENTE_MEMBRO + 1 + ADMISSAO_CHAVES_SAUDE.length;
 
 function pretendenteDaLinha(l) {
   // O "Novo" das fichas de antes de 25/11/2026 e lido como Em analise.
@@ -3149,6 +3169,10 @@ function pretendenteDaLinha(l) {
   });
   ADMISSAO_CHAVES_SAUDE.forEach(function (chave, i) {
     var v = l[COL_PRETENDENTE_MEMBRO + 1 + i];
+    p[chave] = String(v === undefined || v === null ? '' : v);
+  });
+  ADMISSAO_CHAVES_CNH.forEach(function (chave, i) {
+    var v = l[COL_PRETENDENTE_CNH + i];
     p[chave] = String(v === undefined || v === null ? '' : v);
   });
   return p;
@@ -3258,7 +3282,8 @@ function editarPretendente(p) {
   var outra = linhas(s).some(function (l, i) { return i + 2 !== achado.indice && soDigitos(l[7]) === campos.cpf; });
   if (outra) throw new Error('Ja existe outra ficha com este CPF');
   gravarLinhaComoTexto(s, achado.indice, [v[0], v[1], v[2], String(v[3] || ''), agora()]
-    .concat(campos.valores, [String(v[COL_PRETENDENTE_MEMBRO] || '')], campos.saude));
+    .concat(campos.valores, [String(v[COL_PRETENDENTE_MEMBRO] || '')], campos.saude,
+      campos.cnh || [String(v[COL_PRETENDENTE_CNH] || ''), String(v[COL_PRETENDENTE_CNH + 1] || '')]));
   var novo = acharLinha(s, function (l) { return String(l[0]) === String(v[0]); });
   return { ok: true, pretendente: pretendenteDaLinha(novo.valores) };
 }

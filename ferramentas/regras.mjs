@@ -1980,7 +1980,8 @@ log('=== ficha de admissão: máscaras, CPF e a conferência antes de enviar ===
 
   const completa = {
     nomeColete: 'Lobo', nomeCompleto: 'João da Silva', cpf: '529.982.247-25', rg: '123', nascimento: '1990-05-21',
-    profissao: 'Mecânico', moto: 'Sim', carro: 'Nao', cep: '22790-000', endereco: 'Av. X', numero: '10', complemento: 'não tem',
+    profissao: 'Mecânico', cnhNumero: '01234567890', cnhCategoria: 'AB',
+    moto: 'Sim', carro: 'Nao', cep: '22790-000', endereco: 'Av. X', numero: '10', complemento: 'não tem',
     bairro: 'Recreio', cidade: 'Rio', uf: 'rj', celular: '(21) 99999-8888', telResidencial: '(21) 2222-3333', email: 'a@b.com',
     emergenciaNome: 'Maria', emergenciaParentesco: 'Esposa', emergenciaTelefone: '(21) 98888-7777',
     tipoSanguineo: 'O+', convenio: 'Nao', alergia: 'Nao', condicao: 'Nao',
@@ -2001,6 +2002,21 @@ log('=== ficha de admissão: máscaras, CPF e a conferência antes de enviar ===
     chaves({ ...completa, complemento: A.SEM_COMPLEMENTO, telResidencial: A.SEM_TELEFONE }), []);
   confere('quem esquece o campo é avisado da caixinha', A.conferirFicha({ ...completa, complemento: '' }, '2026-11-14')[0].msg,
     'Preencha: Complemento (ou marque "Não tem")');
+  // A CNH (30/11/2026): numero em texto livre, categoria nos botoes, e o
+  // "Não tenho CNH" que dispensa a categoria.
+  confere('a CNH é cobrada: o número e a categoria',
+    chaves({ ...completa, cnhNumero: '', cnhCategoria: '' }), ['cnhNumero', 'cnhCategoria']);
+  confere('categoria fora da lista é recusada', chaves({ ...completa, cnhCategoria: 'Z' }), ['cnhCategoria']);
+  confere('"Não tenho CNH" dispensa a categoria (e ela some)',
+    [chaves({ ...completa, cnhNumero: A.SEM_CNH, cnhCategoria: '' }),
+      A.campoVisivel(A.CAMPOS_FICHA.find(c => c.chave === 'cnhCategoria'), { cnhNumero: A.SEM_CNH })], [[], false]);
+  confere('com "Não tenho CNH", a categoria que sobrou não vai pra planilha',
+    A.fichaParaEnvio({ ...completa, cnhNumero: A.SEM_CNH, cnhCategoria: 'AB' }).cnhCategoria, '');
+  confere('número da CNH é texto livre', chaves({ ...completa, cnhNumero: 'RJ 123-ABC' }), []);
+  const codigoGs = fs.readFileSync(path.join(AQUI, '..', 'apps-script', 'Code.gs'), 'utf8');
+  confere('o "Não tenho CNH" e as categorias são os mesmos no app e no Code.gs',
+    [(/var ADMISSAO_SEM_CNH = '([^']*)';/.exec(codigoGs) || [])[1], (/var ADMISSAO_CNH_CATEGORIAS = (\[[^\]]*\]);/.exec(codigoGs) || [])[1]],
+    [A.SEM_CNH, JSON.stringify(A.CATEGORIAS_CNH).replace(/"/g, "'").replace(/,/g, ', ')]);
   confere('o "Não tenho" é o mesmo no app e no Code.gs',
     (/var ADMISSAO_SEM_TELEFONE = '([^']*)';/.exec(fs.readFileSync(path.join(AQUI, '..', 'apps-script', 'Code.gs'), 'utf8')) || [])[1], A.SEM_TELEFONE);
   confere('colete vai do P ao G8; XG é só da camisa', [chaves({ ...completa, colete: 'G8' }), chaves({ ...completa, colete: 'XG' })], [[], ['colete']]);
@@ -2029,9 +2045,12 @@ log('=== ficha de admissão: máscaras, CPF e a conferência antes de enviar ===
   // As colunas: ADMISSAO_CHAVES (5 a 33) e, depois do ID Membro, a saude
   // (25/11/2026), que no app e a parte 6. Juntas, sao todos os campos.
   const saudeApp = A.PARTES_FICHA.find(pt => pt.titulo.includes('Saúde')).campos.map(c => c.chave);
-  confere('as colunas da planilha seguem a ordem dos campos da ficha (sem a saúde)', doGs('ADMISSAO_CHAVES'),
-    A.CAMPOS_FICHA.map(c => c.chave).filter(c => !saudeApp.includes(c)));
+  // A CNH (30/11/2026) fica na parte 1 da tela, mas nas 2 ultimas colunas.
+  const cnhApp = ['cnhNumero', 'cnhCategoria'];
+  confere('as colunas da planilha seguem a ordem dos campos da ficha (sem a saúde e a CNH)', doGs('ADMISSAO_CHAVES'),
+    A.CAMPOS_FICHA.map(c => c.chave).filter(c => !saudeApp.includes(c) && !cnhApp.includes(c)));
   confere('as colunas da saúde seguem a ordem da parte 6', doGs('ADMISSAO_CHAVES_SAUDE'), saudeApp);
+  confere('as colunas da CNH: número e categoria', doGs('ADMISSAO_CHAVES_CNH'), cnhApp);
   confere('os tipos sanguíneos da ficha são os da carteirinha', doGs('TIPOS_SANGUINEOS'), A.TIPOS_SANGUE);
   confere('convênio, alergia e condição: o "Qual?" só no Sim',
     ['convenioQual', 'alergiaQual', 'condicaoQual'].map(c => A.CAMPOS_FICHA.find(x => x.chave === c).soSe), [['convenio', 'Sim'], ['alergia', 'Sim'], ['condicao', 'Sim']]);

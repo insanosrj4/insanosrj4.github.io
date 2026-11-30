@@ -1813,7 +1813,7 @@ log('=== ficha de admissão: o link do pretendente grava sem PIN, e confere tudo
     ['529.982.247-25', '22790-000', 'RJ', '(21) 99999-8888', '(21) 98888-7777']);
   confere('à vista: as parcelas não valem; quem indicou só no Indicado', [l[30], l[33]], ['', '']);
   confere('o cabeçalho tem uma coluna por valor (o ID Membro vai vazio até o Aprovado)', [p.abas.Pretendentes.dados[0].length, l[34]], [l.length, '']);
-  confere('a página antiga, sem a parte da Saúde, ainda grava (com a saúde em branco)', l.slice(35), ['', '', '', '', '', '', '']);
+  confere('a página antiga, sem a Saúde e a CNH, ainda grava (com elas em branco)', l.slice(35), ['', '', '', '', '', '', '', '', '']);
   confere('o mesmo CPF de novo é recusado e não troca a ficha',
     [tenta(ficha({ nomeColete: 'Outro' })).ok, linhasP().length, linhasP()[0][5]], [false, 1, 'Lobo']);
   confere('CPF inválido é recusado', tenta(ficha({ cpf: '529.982.247-26' })).ok, false);
@@ -1837,6 +1837,9 @@ log('=== ficha de admissão: o link do pretendente grava sem PIN, e confere tudo
   confere('tipo sanguíneo fora da lista é recusado', tenta(ficha({ cpf: outro, ...saude, tipoSanguineo: 'Z+' })).ok, false);
   confere('convênio Sim sem dizer qual é recusado', tenta(ficha({ cpf: outro, ...saude, convenioQual: '' })).ok, false);
   confere('condição Sim sem dizer qual é recusada', tenta(ficha({ cpf: outro, ...saude, condicaoQual: '' })).ok, false);
+  // A CNH (30/11/2026): quem manda o numero tem de mandar a categoria certa.
+  confere('CNH com categoria fora da lista é recusada', tenta(ficha({ cpf: outro, cnhNumero: '123', cnhCategoria: 'Z' })).ok, false);
+  confere('CNH sem a categoria é recusada', tenta(ficha({ cpf: outro, cnhNumero: '123', cnhCategoria: '' })).ok, false);
   confere('nada recusado foi gravado', linhasP().length, 1);
   confere('parcelado e indicado entram',
     tenta(ficha({ cpf: outro, divisao: 'regional', pagamento: 'Parcelado', parcelas: '4', origem: 'Indicado' })).ok, true);
@@ -1975,7 +1978,7 @@ log('=== pretendentes: ✅ Aprovado cadastra o irmão, ❌ Desistiu apaga a fich
   // ✏️ Editar (25/11/2026): o ADM corrige a ficha.
   const gato = fichas().find(x => x.nomeColete === 'Gato');
   const corrigida = { ...base, cpf: '123.456.789-09', nomeColete: 'Gato Preto', celular: '21977776666', tipoSanguineo: 'B+',
-    convenio: 'Sim', convenioQual: 'Amil', alergia: 'Nao', condicao: 'Nao' };
+    convenio: 'Sim', convenioQual: 'Amil', alergia: 'Nao', condicao: 'Nao', cnhNumero: '01234567890', cnhCategoria: 'AB' };
   confere('editar sem PIN é recusado', tenta('pretendenteEditar', { ...corrigida, id: gato.id }).ok, false);
   confere('a Barra NÃO edita a ficha da Curicica', tenta('pretendenteEditar', { ...bar, ...corrigida, id: gato.id }).ok, false);
   confere('campo inválido é recusado e nada muda', [tenta('pretendenteEditar', { ...cur, ...corrigida, id: gato.id, cpf: '111.111.111-11' }).ok,
@@ -1987,7 +1990,16 @@ log('=== pretendentes: ✅ Aprovado cadastra o irmão, ❌ Desistiu apaga a fich
     [true, 'Gato Preto', 'Gato Preto', '(21) 97777-6666', 'B+', 'Amil']);
   confere('o ID, a divisão, a situação e o "Enviado em" ficam como estavam', [depois.id, depois.divisao, depois.situacao, depois.enviadoEm],
     [gato.id, 'curicica', 'Em análise', gato.enviadoEm]);
-  confere('o mesmo CPF da própria ficha passa', tenta('pretendenteEditar', { ...cur, ...corrigida, id: gato.id, nomeColete: 'Gato' }).ok, true);
+  confere('a CNH vai pras 2 últimas colunas e volta na leitura', [depois.cnhNumero, depois.cnhCategoria,
+    p.abas.Pretendentes.dados[0].slice(-2)], ['01234567890', 'AB', ['CNH Numero', 'CNH Categoria']]);
+  const semCnhDoApp = { ...corrigida, nomeColete: 'Gato' };
+  delete semCnhDoApp.cnhNumero; delete semCnhDoApp.cnhCategoria;
+  confere('o mesmo CPF da própria ficha passa', tenta('pretendenteEditar', { ...cur, ...semCnhDoApp, id: gato.id }).ok, true);
+  confere('o app antigo (sem a CNH) editando mantém a CNH que estava',
+    [fichas().find(x => x.id === gato.id).cnhNumero, fichas().find(x => x.id === gato.id).cnhCategoria], ['01234567890', 'AB']);
+  tenta('pretendenteEditar', { ...cur, ...corrigida, id: gato.id, cnhNumero: 'Não tenho CNH', cnhCategoria: 'AB' });
+  confere('"Não tenho CNH": a categoria fica vazia',
+    [fichas().find(x => x.id === gato.id).cnhNumero, fichas().find(x => x.id === gato.id).cnhCategoria], ['Não tenho CNH', '']);
 
   // Remover (aprovou sem querer): a ficha volta pra Em analise.
   tenta('membroRemover', { ...cur, id: r.membroId });
