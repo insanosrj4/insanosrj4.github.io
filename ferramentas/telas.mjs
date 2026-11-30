@@ -533,6 +533,8 @@ add('criar chamada (regional editando regras)', { adminEscopo:'regional', convoc
   convocacaoTextoEditando:'regras', convocacaoTextoRascunho:'Prazo: 2 dias antes.' }, T.renderConvocacao);
 add('criar chamada (texto salvo)', { adminEscopo:'regional', convocacaoEventoId:'e3', convocacaoCampos:{ pes:[] },
   convocacaoTextoMsg:{ chave:'regras', texto:'✅ Salvo para a RJ4 inteira.' } }, T.renderConvocacao);
+add('criar chamada (regional, Lista com nomes)', { adminEscopo:'regional', convocacaoEventoId:'e3',
+  convocacaoCampos:{ tipo:'Bate e Volta', pes:[], listaComNomes:true } }, T.renderConvocacao);
 add('criar chamada (buscando responsável)', { convocacaoEventoId:'e3', convocacaoCampos:{ pes:[] },
   convocacaoRespEstado:'carregando' }, T.renderConvocacao);
 add('criar chamada (responsável não carregou)', { convocacaoEventoId:'e2', convocacaoCampos:{ pes:[] },
@@ -559,10 +561,6 @@ add('organizador / novo evento (regional, Evento de Comando)', { isAdmin:true, a
   newEventSelected:new Set(), newEventTipo:'Bate e Volta',
   newEventForm:{ nome:'Encontro do Comando', data:'', horario:'', outros:'', categoria:'regional', eventoComando:true },
   newEventChamada:{ subtitulo:'', destino:'', destinoEndereco:'', destinoMaps:'', roteiro:'', pes:[], eventoComando:true } }, T.renderAdmin);
-add('organizador / novo evento (regional, Lista com nomes)', { isAdmin:true, adminEscopo:'regional', adminTab:'eventos',
-  newEventSelected:new Set(['m1']), newEventTipo:'Bate e Volta',
-  newEventForm:{ nome:'Bonde', data:'', horario:'', outros:'', categoria:'regional', listaComNomes:true },
-  newEventChamada:{ subtitulo:'', destino:'', destinoEndereco:'', destinoMaps:'', roteiro:'', pes:[], listaComNomes:true } }, T.renderAdmin);
 add('organizador / ajustar rodada',   { isAdmin:true, adminEscopo:'regional', adminTab:'insights-rodadas',
   insightEditandoRodadaId:'r1', insightAjusteMembroIds:['m1','m2'],
   insightAjusteInfo:{ m1:{nome:'Costa',divisao:'Barra - RJ4'}, m2:{nome:'Bull',divisao:'Barra - RJ4'} } }, T.renderAdmin);

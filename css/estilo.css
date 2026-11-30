@@ -816,14 +816,14 @@ label {
    embaixo da outra, no canto do quadro 1. */
 .evento-regional-opcoes { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
 /* "Lista com nomes", logo abaixo do "Quem participa" (só no Regional). */
-/* Fica acima do "Quem participa", com um traço embaixo: é da chamada, não
-   da lista de quem vai. */
-.lista-com-nomes-opcao {
-  margin:0 0 12px; padding-bottom:12px; border-bottom:1px solid var(--line);
-  font-size:13px; justify-content:flex-start;
-}
+/* "Lista com nomes", no topo do quadro 5 (Membros) do Criar chamada. */
+.lista-com-nomes-opcao { margin:0 0 10px; font-size:13px; justify-content:flex-start; }
 /* "Quem participa · Marcar todos · Desmarcar todos", juntos à esquerda. */
-.quem-participa-cabecalho { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px; }
+.quem-participa-cabecalho { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.quem-participa-cabecalho label { margin-right:4px; }
+/* Botao pequeno: o mesmo vidro do .btn.secondary, no tamanho de um atalho. */
+.btn.btn-mini { padding:5px 12px; font-size:12px; border-radius:10px; }
+.btn.btn-mini::after { border-radius:9px 9px 4px 4px; }
 /* "Evento de Comando" nos cards de evento: um selo pequeno de texto. */
 .selo-comando {
   display:inline-block; padding:1px 7px; margin-right:6px; border-radius:999px;

@@ -1678,9 +1678,11 @@ app".
 
 - **Regional (Bonde Regional):** um bloco por divisão, na ordem da chamada
   oficial — Regional, Oeste, Recreio, Barra, Curicica, Taquara, Gardênia —,
-  que **não** é a do resto do app. O evento escolhe como sai (caixa **"Lista
-  com nomes"**, logo abaixo do "Quem participa" no formulário do Regional,
-  30/11/2026; guardada em `chamada.listaComNomes`):
+  que **não** é a do resto do app. Quem faz a chamada escolhe como sai (caixa
+  **"Lista com nomes"**, no topo do quadro 5 – Membros do Criar chamada, só
+  em evento regional, 30/11/2026). Marcar atualiza o quadro e a prévia na
+  hora; o "💾 Salvar no evento" guarda a escolha em `chamada.listaComNomes`,
+  e a próxima chamada já abre assim. Sem salvar, vale só pra aquela cópia:
   - **desmarcada** (o padrão, e todo evento de antes): **em branco**, com
     "Colocar NOME e GRAU" e 5 linhas no Regional, 3 nas outras; cada
     integrante se coloca no grupo;

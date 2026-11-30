@@ -91,9 +91,16 @@ function quadroMembrosTela(ev) {
   const nota = !regional
     ? 'Os convocados da divisão, em Nome (Grau), na ordem hierárquica.'
     : comNomes
-      ? 'Lista com nomes: os convocados de cada divisão, em Nome (Grau), na ordem hierárquica. Divisão sem ninguém convocado sai com linhas em branco. Pra lista em branco, desmarque "Lista com nomes" no Editar do evento.'
-      : 'Lista em branco: cada integrante se coloca no grupo. Pra sair com os nomes, marque "Lista com nomes" no Editar do evento.';
-  return quadro(5, 'Membros', textoFixo(quadroMembros(ev, convocados(ev), comNomes)), nota);
+      ? 'Os convocados de cada divisão, em Nome (Grau), na ordem hierárquica. Divisão sem ninguém convocado sai com linhas em branco.'
+      : 'Lista em branco: cada integrante se coloca no grupo.';
+  // A escolha da lista (30/11/2026): só no regional, aqui no quadro dela,
+  // pra ver o efeito na hora. Fica guardada no evento pelo "Salvar no evento".
+  const caixa = regional ? `
+    <label class="evento-regional-opcao lista-com-nomes-opcao" for="lista-com-nomes">
+      <input type="checkbox" id="lista-com-nomes" data-action="convocacao-lista-com-nomes" ${comNomes ? 'checked' : ''}>
+      <span>Lista com nomes</span>
+    </label>` : '';
+  return quadro(5, 'Membros', caixa + textoFixo(quadroMembros(ev, convocados(ev), comNomes)), nota);
 }
 
 // Regras do clube e Atenção. Mostra o texto em uso; no Regional, com o botão
@@ -257,6 +264,10 @@ export const acoes = {
     carregarResponsavel(ev);
     return render();
   },
+  'convocacao-lista-com-nomes': async (id, target, action, e) => {
+    state.convocacaoCampos.listaComNomes = !!target.checked;
+    return render();
+  },
   'set-convocacao-tipo': async (id, target, action, e) => {
     state.convocacaoCampos.tipo = target.dataset.value;
     return render();
@@ -331,8 +342,9 @@ export const acoes = {
     state.convocacaoTextoSalvando = false;
     if (state.view === 'convocacao') render();
   },
-  // Leva o que foi mudado nos quadros 1 a 3 de volta pro evento, pra
-  // próxima chamada (e a tela do membro) já sairem com isso.
+  // Leva o que foi mudado nos quadros 1 a 3 (e a "Lista com nomes" do
+  // quadro 5) de volta pro evento, pra próxima chamada (e a tela do membro)
+  // já sairem com isso.
   'salvar-convocacao-no-evento': async (id, target, action, e) => {
     const ev = eventoAtual();
     if (!ev || state.convocacaoEventoSalvando) return;

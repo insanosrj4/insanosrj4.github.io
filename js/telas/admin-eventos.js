@@ -274,19 +274,11 @@ function renderEventForm() {
         <label>Observações para os membros (opcional)</label>
         <textarea id="new-event-outros" ${campoF('outros')} rows="2" placeholder="Ex: levar colete, traje do clube">${escapeHtml(f.outros || '')}</textarea>
       </div>
-      ${destino === 'regional' ? `
-        <label class="evento-regional-opcao lista-com-nomes-opcao" for="lista-com-nomes" title="Marcado: a chamada do WhatsApp já sai com os nomes de cada divisão. Desmarcado: a lista sai em branco, só com as divisões.">
-          <input type="checkbox" id="lista-com-nomes" data-evf="listaComNomes" ${f.listaComNomes === true ? 'checked' : ''}>
-          <span>Lista com nomes</span>
-        </label>
-      ` : ''}
       <div class="quem-participa-cabecalho">
         <label style="margin-bottom:0;">Quem participa</label>
         ${elegiveis.length > 0 ? `
-          <span style="color:var(--text-muted);">·</span>
-          <span class="btn ghost" style="padding:0;" data-action="marcar-todos-membros">Marcar todos</span>
-          <span style="color:var(--text-muted);">·</span>
-          <span class="btn ghost" style="padding:0;" data-action="desmarcar-todos-membros">Desmarcar todos</span>
+          <button type="button" class="btn secondary btn-mini" data-action="marcar-todos-membros">Marcar todos</button>
+          <button type="button" class="btn secondary btn-mini" data-action="desmarcar-todos-membros">Desmarcar todos</button>
         ` : ''}
       </div>
       <div style="max-height: 260px; overflow-y: auto; margin: 5px 0 12px;">
@@ -365,7 +357,6 @@ function abrirFormulario(ev) {
     outros: ev ? ev.outros || '' : '',
     dispensaObrigatoriedade: !(ev && ev.chamada && ev.chamada.dispensaObrigatoriedade === false),
     eventoComando: !!(ev && ev.chamada && ev.chamada.eventoComando === true),
-    listaComNomes: !!(ev && ev.chamada && ev.chamada.listaComNomes === true),
     // Onde o evento fica (so o Regional escolhe; ver destinoDoEvento).
     categoria: ev ? ev.categoria || state.adminEscopo : state.adminEscopo,
   };
@@ -643,10 +634,8 @@ export const acoes = {
     // Evento de Comando: só no Regional. Num evento de divisão a marca sai.
     if (categoria === 'regional' && f.eventoComando === true) chamada.eventoComando = true;
     else delete chamada.eventoComando;
-    // Lista com nomes na chamada: só faz diferença no Regional (a da
-    // divisão sempre sai com os nomes).
-    if (categoria === 'regional' && f.listaComNomes === true) chamada.listaComNomes = true;
-    else delete chamada.listaComNomes;
+    // A "Lista com nomes" é escolhida no Criar chamada (quadro 5) e vem
+    // junto na chamada do evento: editar o evento não mexe nela.
     // A reuniao dos sociais (Painel Social) nunca vale pela Reuniao do mes
     // das divisoes, mesmo que alguem marque a caixa ao editar.
     if (chamada.reuniaoSociais) chamada.dispensaObrigatoriedade = false;
