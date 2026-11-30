@@ -1676,13 +1676,22 @@ app".
 
 **A lista de membros muda conforme o evento:**
 
-- **Regional (Bonde Regional):** desde 29/11/2026 sai **com os nomes**: um
-  bloco por divisão, com os convocados dela em `1. Nome (Grau)`, na ordem
-  hierárquica. A divisão sem ninguém convocado continua com as linhas em
-  branco (5 no Regional, 3 nas outras). Até ali a lista saía toda em branco,
-  com "Colocar NOME e GRAU", e cada integrante se colocava no grupo. A ordem
-  dos blocos é a da chamada oficial — Regional, Oeste, Recreio, Barra,
-  Curicica, Taquara, Gardênia —, que **não** é a do resto do app.
+- **Regional (Bonde Regional):** um bloco por divisão, na ordem da chamada
+  oficial — Regional, Oeste, Recreio, Barra, Curicica, Taquara, Gardênia —,
+  que **não** é a do resto do app. O evento escolhe como sai (caixa **"Lista
+  com nomes"**, logo abaixo do "Quem participa" no formulário do Regional,
+  30/11/2026; guardada em `chamada.listaComNomes`):
+  - **desmarcada** (o padrão, e todo evento de antes): **em branco**, com
+    "Colocar NOME e GRAU" e 5 linhas no Regional, 3 nas outras; cada
+    integrante se coloca no grupo;
+  - **marcada**: os convocados de cada divisão em `1. Nome (Grau)`, na ordem
+    hierárquica; a divisão sem ninguém convocado continua com as linhas em
+    branco. Atenção ao colar essa lista de volta (Relatórios › colar): quem
+    ficou sem marca nenhuma é lido como ⭕ Não justificada, como na chamada de
+    divisão.
+
+  (Em 29/11/2026 a lista passou a sair sempre com os nomes; no dia seguinte
+  virou escolha do evento.)
 
 **A legenda vem antes da lista** (29/11/2026): o quadro 4 é a Legenda e o 5
 é Membros, pra quem lê a lista já saber o que cada emoji quer dizer. O

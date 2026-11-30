@@ -546,22 +546,32 @@ confere('a segunda linha do nome do P.E. fica embaixo dele',
 confere('os horários do P.E. no formato 06:00h',
   ['⏰ Concentração: 06:00h', '⏰ Briefing: 06:30h', '⏰ Saída: 07:00h'].every(l => linhasReg.includes(l)), true);
 confere('o destino final', linhasReg.includes('🏁 Destino: Bandas Bar - Paraíba do Sul'), true);
-// Desde 29/11/2026 a lista do Bonde Regional sai com os nomes, um bloco
-// por divisão; a divisão sem ninguém convocado continua com linhas em branco.
+// A lista do Bonde Regional: o evento escolhe (caixa "Lista com nomes",
+// 30/11/2026). Desmarcada, o padrão, sai EM BRANCO e cada integrante se
+// coloca no grupo - nem o Bull, que é do Regional e está no cadastro, entra.
+confere('sem a caixa, a lista sai em branco (ninguém do cadastro entra)', textoReg.includes('Bull (V)'), false);
+confere('sem a caixa, com "Colocar NOME e GRAU"', linhasReg.includes('Colocar NOME e GRAU'), true);
 const blocos = linhasReg.filter(l => /^(REGIONAL|Divisão .+)$/.test(l));
 confere('as divisões na ordem da chamada oficial', blocos,
   ['REGIONAL', 'Divisão Oeste', 'Divisão Recreio', 'Divisão Barra', 'Divisão Curicica', 'Divisão Taquara', 'Divisão Gardênia']);
 const iReg = linhasReg.indexOf('REGIONAL');
 const iOeste = linhasReg.indexOf('Divisão Oeste');
-const iBarraReg = linhasReg.indexOf('Divisão Barra');
-confere('o Regional com os convocados dele, em Nome (Grau)', linhasReg.slice(iReg + 1, iReg + 3), ['1. Bull (V)', '']);
-confere('a Barra com os convocados, na ordem hierárquica', linhasReg.slice(iBarraReg + 1, iBarraReg + 8),
+confere('sem a caixa: o Regional ganha 5 linhas, as divisões 3',
+  [linhasReg.slice(iReg + 1, iReg + 7), linhasReg.slice(iOeste + 1, iOeste + 5)],
+  [['1.', '2.', '3.', '4.', '5.', ''], ['1.', '2.', '3.', '']]);
+// Marcada: os convocados de cada divisão; quem não tem ninguém fica em branco.
+const comNomes = montarConvocacao(evRegional, rosterTeste, { ...camposReg, listaComNomes: true }, respBull).split('\n');
+const iRegN = comNomes.indexOf('REGIONAL');
+const iOesteN = comNomes.indexOf('Divisão Oeste');
+const iBarraN = comNomes.indexOf('Divisão Barra');
+confere('com a caixa: o Regional com os convocados dele, em Nome (Grau)', comNomes.slice(iRegN + 1, iRegN + 3), ['1. Bull (V)', '']);
+confere('com a caixa: a Barra com os convocados, na ordem hierárquica', comNomes.slice(iBarraN + 1, iBarraN + 8),
   ['1. Costa (VI)', '2. Tedboy (VI)', '3. Bravo (VI)', '4. Fabio Big (VIII)', '5. Mórbius (IX)', '6. China (X)', '']);
-confere('divisão sem convocado: 3 linhas em branco', linhasReg.slice(iOeste + 1, iOeste + 5), ['1.', '2.', '3.', '']);
-confere('sem a linha "Colocar NOME e GRAU"', linhasReg.includes('Colocar NOME e GRAU'), false);
-const regionalSemNinguem = montarConvocacao(evRegional, rosterTeste.filter(m => m.id !== '7'), camposReg, respBull).split('\n');
+confere('com a caixa: divisão sem convocado, 3 linhas em branco', comNomes.slice(iOesteN + 1, iOesteN + 5), ['1.', '2.', '3.', '']);
+confere('com a caixa: sem a linha "Colocar NOME e GRAU"', comNomes.includes('Colocar NOME e GRAU'), false);
+const regionalSemNinguem = montarConvocacao(evRegional, rosterTeste.filter(m => m.id !== '7'), { ...camposReg, listaComNomes: true }, respBull).split('\n');
 const iRegVazio = regionalSemNinguem.indexOf('REGIONAL');
-confere('Regional sem convocado: 5 linhas em branco', regionalSemNinguem.slice(iRegVazio + 1, iRegVazio + 7), ['1.', '2.', '3.', '4.', '5.', '']);
+confere('com a caixa: Regional sem convocado, 5 linhas em branco', regionalSemNinguem.slice(iRegVazio + 1, iRegVazio + 7), ['1.', '2.', '3.', '4.', '5.', '']);
 confere('a legenda nova', ['🐯 Esposa', '👨‍👩‍👦 Família', '🚘 De carro', '❌ Não irei (Família, Trabalho)'].every(l => linhasReg.includes(l)), true);
 confere('a legenda vem antes da lista', linhasReg.indexOf('🐯 Esposa') < linhasReg.indexOf('👥 MEMBROS 👥'), true);
 confere('regras, atenção e briefing', ['Respaldo RDI', '⚠️ ATENÇÃO ⚠️', '⚫ BRIEFING ⚫'].every(l => linhasReg.includes(l)), true);
@@ -706,8 +716,10 @@ confere('convocação colada: Saúde e Viagem viram as justificativas certas',
   ['saude', 'viagem', 'saude', 'infracional']);
 
 const lidoReg = parseConvocacaoTexto(textoReg, hojeTeste);
+confere('Bonde Regional em branco: lista vazia, sem aviso', [lidoReg.membrosParsed.length, lidoReg.avisos], [0, []]);
+const lidoRegNomes = parseConvocacaoTexto(comNomes.join('\n'), hojeTeste);
 confere('Bonde Regional com nomes: volta cada um, com a divisão, sem aviso',
-  [lidoReg.membrosParsed.map(m => `${m.nomeTexto}/${m.divisaoTexto}`), lidoReg.avisos],
+  [lidoRegNomes.membrosParsed.map(m => `${m.nomeTexto}/${m.divisaoTexto}`), lidoRegNomes.avisos],
   [['Bull/Regional', 'Costa/Divisão Barra', 'Tedboy/Divisão Barra', 'Bravo/Divisão Barra', 'Fabio Big/Divisão Barra', 'Mórbius/Divisão Barra', 'China/Divisão Barra'], []]);
 confere('Bonde Regional: o tipo volta', lidoReg.evento.tipo, 'Ação Social');
 
@@ -828,6 +840,7 @@ log('=== Evento de Comando: um evento regional com outro nome ===');
   confere('o nome curto do calendário', [S.nomeCurtoDaOrigem('regional', true), S.nomeCurtoDaOrigem('regional', false), S.nomeCurtoDaOrigem('barra', false)],
     ['Comando', 'Regional', 'Barra']);
   confere('a marca sobrevive ao salvar e reabrir a chamada', camposDoEvento({ ...evRegional, chamada: chamadaParaGuardar({ eventoComando: true }) }).eventoComando, true);
+  confere('a "Lista com nomes" também sobrevive', camposDoEvento({ ...evRegional, chamada: chamadaParaGuardar({ listaComNomes: true }) }).listaComNomes, true);
   const chamadaComando = montarConvocacao(evRegional, rosterTeste, { ...camposReg, eventoComando: true }, respBull).split('\n');
   confere('a chamada abre com EVENTO DE COMANDO', chamadaComando[1], '⚙️ EVENTO DE COMANDO ⚙️');
   confere('a lista continua a do regional, por divisão', chamadaComando.includes('Divisão Oeste'), true);

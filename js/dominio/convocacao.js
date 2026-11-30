@@ -10,7 +10,9 @@
 //   3. Roteiro           os P.E., o destino final e o roteiro do bonde,
 //                        montado dos P.E. (cada trecho com as próprias vias)
 //   4. Legenda           fixo (vem antes da lista, pra ler os emojis dela)
-//   5. Membros           os convocados em Nome (Grau); no regional, por divisão
+//   5. Membros           divisão: os convocados em Nome (Grau); regional: um
+//                        bloco por divisão, em branco ou com os nomes (a caixa
+//                        "Lista com nomes" do evento)
 //   6. Regras do clube   padrão do clube; o Regional pode personalizar
 //   7. Atenção           idem (checklist da moto + briefing do comboio)
 //   8. Responsável       quem assina, salvo por divisão na planilha
@@ -233,8 +235,9 @@ export function camposDoEvento(ev) {
 //   dispensaObrigatoriedade: a caixa "Evento regional";
 //   reuniaoSociais: a reuniao do Social Regional com os sociais (Painel Social);
 //   foraDoRank: fora de toda conta de presenca (ver contaNoRank);
-//   eventoComando: a caixa "Evento de Comando" (ver ehEventoDeComando).
-export const METADADOS_DO_EVENTO = ['dispensaObrigatoriedade', 'reuniaoSociais', 'foraDoRank', 'eventoComando'];
+//   eventoComando: a caixa "Evento de Comando" (ver ehEventoDeComando);
+//   listaComNomes: a caixa "Lista com nomes" (ver quadroMembros).
+export const METADADOS_DO_EVENTO = ['dispensaObrigatoriedade', 'reuniaoSociais', 'foraDoRank', 'eventoComando', 'listaComNomes'];
 
 export function chamadaParaGuardar(campos) {
   const c = campos || {};
@@ -406,16 +409,19 @@ function quadroRoteiro(c) {
   return fora;
 }
 
-// Os convocados, em "Nome (Grau)", na ordem hierárquica. Evento de divisão:
-// os daquela divisão. Bonde Regional (desde 29/11/2026; antes saía em
-// branco): um bloco por divisão, na ordem da chamada oficial; o bloco de
-// quem não tem ninguém convocado sai com as linhas em branco de antes.
-export function quadroMembros(ev, membros) {
+// Evento de divisão: os convocados daquela divisão, em "Nome (Grau)", na
+// ordem hierárquica. Bonde Regional: um bloco por divisão, na ordem da
+// chamada oficial, e o evento escolhe (caixa "Lista com nomes", 30/11/2026):
+//   - desmarcada (o padrão, e todo evento de antes): a lista EM BRANCO, com
+//     "Colocar NOME e GRAU", e cada integrante se coloca no grupo;
+//   - marcada: os convocados de cada divisão; o bloco de quem não tem
+//     ninguém convocado continua com as linhas em branco.
+export function quadroMembros(ev, membros, comNomes) {
   const linhas = lista => ordenarPorHierarquia(lista).map((m, i) => `${i + 1}. ${m.nome}${m.grau ? ` (${m.grau})` : ''}`);
   if (ehRegional(ev.categoria)) {
-    const fora = ['👥 MEMBROS 👥'];
+    const fora = comNomes ? ['👥 MEMBROS 👥'] : ['👥 MEMBROS 👥', 'Colocar NOME e GRAU'];
     escoposNaOrdemOficial().forEach(e => {
-      const daDivisao = (membros || []).filter(m => m.divisao === e.nome);
+      const daDivisao = comNomes ? (membros || []).filter(m => m.divisao === e.nome) : [];
       fora.push('', tituloDoBloco(e));
       if (daDivisao.length) { fora.push(...linhas(daDivisao)); return; }
       const n = e.chave === 'regional' ? LINHAS_EM_BRANCO.regional : LINHAS_EM_BRANCO.divisao;
@@ -448,7 +454,7 @@ export function montarConvocacao(ev, membros, campos, responsavel, textos) {
     quadroInformacoes(ev, c),
     quadroRoteiro(c),
     LEGENDA,
-    quadroMembros(ev, membros),
+    quadroMembros(ev, membros, c.listaComNomes === true),
     textoEfetivo(textos, 'regras'),
     textoEfetivo(textos, 'atencao'),
   ].filter(q => q.some(l => l));

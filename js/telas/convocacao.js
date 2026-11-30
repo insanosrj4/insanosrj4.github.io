@@ -87,10 +87,13 @@ function quadroInformacoes(ev) {
 
 function quadroMembrosTela(ev) {
   const regional = escopoPorChave(ev.categoria).chave === 'regional';
-  const nota = regional
-    ? 'Os convocados de cada divisão, em Nome (Grau), na ordem hierárquica. Divisão sem ninguém convocado sai com linhas em branco.'
-    : 'Os convocados da divisão, em Nome (Grau), na ordem hierárquica.';
-  return quadro(5, 'Membros', textoFixo(quadroMembros(ev, convocados(ev))), nota);
+  const comNomes = state.convocacaoCampos.listaComNomes === true;
+  const nota = !regional
+    ? 'Os convocados da divisão, em Nome (Grau), na ordem hierárquica.'
+    : comNomes
+      ? 'Lista com nomes: os convocados de cada divisão, em Nome (Grau), na ordem hierárquica. Divisão sem ninguém convocado sai com linhas em branco. Pra lista em branco, desmarque "Lista com nomes" no Editar do evento.'
+      : 'Lista em branco: cada integrante se coloca no grupo. Pra sair com os nomes, marque "Lista com nomes" no Editar do evento.';
+  return quadro(5, 'Membros', textoFixo(quadroMembros(ev, convocados(ev), comNomes)), nota);
 }
 
 // Regras do clube e Atenção. Mostra o texto em uso; no Regional, com o botão
