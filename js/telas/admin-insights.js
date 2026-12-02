@@ -47,6 +47,13 @@ function renderAjusteInsightRodada() {
     <div class="alert info" style="margin-bottom:12px;">
       <div class="alert-msg">Ajustando a rodada de ${formatDataBR(r.data)}. Toque num integrante pra trocar entre Fez/Não fez.</div>
     </div>
+    <div class="card" style="margin-bottom:12px;">
+      <div class="field" style="margin-bottom:0;">
+        <label>📅 Data da rodada</label>
+        <input type="text" inputmode="numeric" maxlength="10" class="campo-data" id="insight-ajuste-data"
+               value="${escapeHtml(state.insightAjusteData || '')}" placeholder="dd/mm/aaaa" autocomplete="off">
+      </div>
+    </div>
     <div class="tabs no-print">
       <div class="tab ${state.insightAjusteMostrarAdicionar ? '' : 'active'}" data-action="ajuste-rodada-aba" data-tab="participaram">Quem participou (${membrosAtuais.length})</div>
       <div class="tab ${state.insightAjusteMostrarAdicionar ? 'active' : ''}" data-action="ajuste-rodada-aba" data-tab="adicionar">Adicionar (${candidatos.length})</div>

@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-11-30-cnh-ficha';
+var VERSAO = '2026-12-02-insight-data';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -452,7 +452,7 @@ function executar(action, p) {
   // O app manda tudo por GET (ver api() no index.html) - marcacoes vira uma
   // unica string JSON num parametro so, em vez de um objeto de verdade.
   if (action === 'insightSalvar') return comTrava(function () { return salvarInsightRodada(parseOuVazio(p.marcacoes, {}), String(p.data || '')); });
-  if (action === 'insightRodadaAjustar') return comTrava(function () { return ajustarInsightRodada(String(p.id || ''), parseOuVazio(p.marcacoes, {}), listaDe(p.membroIds)); });
+  if (action === 'insightRodadaAjustar') return comTrava(function () { return ajustarInsightRodada(String(p.id || ''), parseOuVazio(p.marcacoes, {}), listaDe(p.membroIds), String(p.data || '')); });
   if (action === 'insightRodadaRemover') return comTrava(function () { return removerInsightRodada(p.id); });
   if (action === 'insightMembroRemover') return comTrava(function () { return removerMembroDoInsight(String(p.id || '')); });
   if (action === 'insightMembroReincluir') return comTrava(function () { return reincluirMembroNoInsight(String(p.id || '')); });
@@ -759,7 +759,8 @@ function detalheDoRegistro(a, p, r, antes) {
     case 'criarEventosDeCalendario': x = [div(p.categoria), quantosRegistro(p.eventos) + ' eventos']; break;
     case 'relatorio': x = ['abas da planilha refeitas']; break;
     case 'insightSalvar': x = [dia(p.data) || 'hoje', r.ok ? r.totalSim + ' de ' + r.totalElegiveis + ' fizeram' : '']; break;
-    case 'insightRodadaAjustar': x = ['rodada ' + p.id, r.ok ? r.totalSim + ' de ' + r.totalElegiveis + ' fizeram' : '']; break;
+    case 'insightRodadaAjustar': x = ['rodada ' + p.id, r.ok ? r.totalSim + ' de ' + r.totalElegiveis + ' fizeram' : '',
+      r.ok && r.dataAntes && r.data !== r.dataAntes ? 'data ' + dia(r.dataAntes) + ' → ' + dia(r.data) : '']; break;
     case 'insightRodadaRemover': x = ['rodada ' + p.id]; break;
     case 'insightMembroRemover': case 'insightMembroReincluir': x = [antes.nome || p.id]; break;
     case 'responsavelSalvar': x = [div(p.categoria), p.nome, p.cargo]; break;
@@ -4700,8 +4701,15 @@ function divisaoDoMembro(id) {
 // (linha nova), quem sai (linha apagada) e quem so tem o "Fez" atualizado.
 // Sem isso, "ajustar" so servia pra corrigir Sim/Nao de quem ja estava
 // contado, nunca pra corrigir a propria lista de quem participou.
-function ajustarInsightRodada(id, marcacoes, membroIds) {
+// A data da rodada tambem se corrige aqui (02/12/2026): vazia = fica a que
+// estava. Conferida antes de mexer em qualquer linha, como a lista.
+function ajustarInsightRodada(id, marcacoes, membroIds, novaData) {
   if (!id) throw new Error('Faltou o ID da rodada');
+  if (novaData && !/^\d{4}-\d{2}-\d{2}$/.test(novaData)) throw new Error('Data da rodada invalida');
+  if (novaData && novaData > Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd')) throw new Error('A data da rodada nao pode ser no futuro');
+  var sRodadas = aba(ABA_INSIGHT_RODADAS, CAB_INSIGHT_RODADAS);
+  var achada = acharLinha(sRodadas, function (l) { return String(l[0]) === String(id); });
+  if (!achada) throw new Error('Rodada nao encontrada');
   // Confere ANTES de apagar linha nenhuma - senao uma tentativa de deixar a
   // rodada vazia (ex: removeu todo mundo sem querer) apagava tudo e so
   // depois avisava do erro, com o estrago ja feito.
@@ -4745,7 +4753,11 @@ function ajustarInsightRodada(id, marcacoes, membroIds) {
     if (ehSim(dados[i][4]) !== fez) s.getRange(i + 2, 5).setValue(fez ? 'Sim' : 'Nao');
   }
   if (!total) throw new Error('A rodada ficaria sem nenhum integrante');
-  return { ok: true, id: id, percentual: Math.round((totalSim / total) * 100), totalSim: totalSim, totalElegiveis: total };
+  var dataAntes = formatarData(achada.valores[1]);
+  if (novaData && novaData !== dataAntes) sRodadas.getRange(achada.indice, 2).setValue(novaData);
+  // "data" na resposta diz ao app que este Code.gs ja sabe trocar a data.
+  return { ok: true, id: id, percentual: Math.round((totalSim / total) * 100), totalSim: totalSim, totalElegiveis: total,
+    data: novaData || dataAntes, dataAntes: dataAntes };
 }
 
 // Ultimas N rodadas, mais recente primeiro, cada uma com o % calculado na
@@ -4753,7 +4765,12 @@ function ajustarInsightRodada(id, marcacoes, membroIds) {
 function listarInsightRodadas(limite) {
   var rodadas = linhas(aba(ABA_INSIGHT_RODADAS, CAB_INSIGHT_RODADAS))
     .filter(function (l) { return l[0]; })
-    .map(function (l) { return { id: String(l[0]), data: formatarData(l[1]) }; })
+    .map(function (l, i) { return { id: String(l[0]), data: formatarData(l[1]), ordem: i }; })
+    // Pela data da rodada, nao pela ordem em que foi registrada: uma rodada
+    // registrada com outra data, ou com a data corrigida no Ajustar, entra
+    // no lugar certo. Mesma data = a ordem de registro.
+    .sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : a.ordem - b.ordem; })
+    .map(function (r) { return { id: r.id, data: r.data }; })
     .reverse()
     .slice(0, limite || 5);
 

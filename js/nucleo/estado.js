@@ -207,6 +207,8 @@ export let state = {
   // depois de tocar no nome dela, pra nao poluir a tela com todo mundo de
   // uma vez so.
   insightAjusteDivisoesExpandidas: new Set(),
+  // A data da rodada no painel de ajuste, como digitada (dd/mm/aaaa).
+  insightAjusteData: '',
   // Data opcional pra registrar uma rodada atrasada (ver "Registrar com
   // outra data" abaixo do "Confirmar rodada") - vazio usa o dia de hoje,
   // igual sempre foi.

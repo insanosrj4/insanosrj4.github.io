@@ -586,6 +586,39 @@ log('=== Rank de Insights: os números de cada divisão ===');
 }
 
 log('');
+log('=== Insight: ajustar a data de uma rodada ===');
+{
+  const p = montaPlanilha([], []);
+  p.abas.Membros = novaAba('Membros', [['ID', 'Nome', 'Grau', 'Divisao', 'Funcoes', 'Cargo'],
+    ['b1', 'Membro b1', 'X', 'Barra - RJ4', '', ''], ['b2', 'Membro b2', 'X', 'Barra - RJ4', '', '']]);
+  // r2 foi registrada por ultimo, mas e a mais antiga: a lista vai pela data.
+  p.abas.InsightRodadas = novaAba('InsightRodadas', [['ID', 'Data', 'Criado em'],
+    ['r1', '2026-11-10', ''], ['r2', '2026-11-05', '']]);
+  p.abas.InsightPresencas = novaAba('InsightPresencas', [['ID Rodada', 'ID Membro', 'Membro', 'Divisao', 'Fez'],
+    ['r1', 'b1', 'Membro b1', 'Barra - RJ4', 'Sim'], ['r1', 'b2', 'Membro b2', 'Barra - RJ4', 'Nao'],
+    ['r2', 'b1', 'Membro b1', 'Barra - RJ4', 'Nao'], ['r2', 'b2', 'Membro b2', 'Barra - RJ4', 'Nao']]);
+  const { contexto } = carregaCodeGs(p, { PIN_REGIONAL: '0418' });
+  const reg = { escopo: 'regional', pin: '0418' };
+  const ordem = () => contexto.executar('insightRodadas', {}).rodadas.map(r => r.id);
+  const dataDe = (id) => p.abas.InsightRodadas.dados.find(l => l[0] === id)[1];
+  confere('a lista vai pela data, não pela ordem de registro', ordem(), ['r1', 'r2']);
+
+  const sem = contexto.executar('insightRodadaAjustar', { ...reg, id: 'r1', marcacoes: JSON.stringify({ b1: true }), membroIds: 'b1,b2' });
+  confere('sem data, a data fica a mesma', [sem.data, dataDe('r1')], ['2026-11-10', '2026-11-10']);
+
+  const com = contexto.executar('insightRodadaAjustar', { ...reg, id: 'r1', marcacoes: JSON.stringify({ b1: true, b2: true }), membroIds: 'b1,b2', data: '2026-11-01' });
+  confere('com data, troca a data e as marcações', [com.ok, com.data, com.dataAntes, dataDe('r1'), com.totalSim], [true, '2026-11-01', '2026-11-10', '2026-11-01', 2]);
+  confere('e a rodada muda de lugar na lista', ordem(), ['r2', 'r1']);
+
+  let recusou = false;
+  try { contexto.executar('insightRodadaAjustar', { ...reg, id: 'r2', marcacoes: '{}', membroIds: 'b1,b2', data: '2099-01-01' }); } catch (e) { recusou = true; }
+  confere('data no futuro é recusada, sem mexer em nada', [recusou, dataDe('r2')], [true, '2026-11-05']);
+  recusou = false;
+  try { contexto.executar('insightRodadaAjustar', { ...reg, id: 'r2', marcacoes: '{}', membroIds: 'b1,b2', data: '05/11/2026' }); } catch (e) { recusou = true; }
+  confere('data fora do formato é recusada', recusou, true);
+}
+
+log('');
 log('=== relatório individual: o que o Code.gs devolve de um integrante ===');
 {
   // m1 (Barra) foi convocado pra e1 (encerrado, Pub), e2 (encerrado, sem

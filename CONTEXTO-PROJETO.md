@@ -531,6 +531,17 @@ acumulável e sem hierarquia; cargo é um só por pessoa e tem ordem.
 de divisão (o Regional fica de fora: quem faz insight é a base). Por padrão
 todo membro participa; quem for removido entra em `InsightExcluidos`.
 
+- **✏️ Ajustar uma rodada** corrige quem fez, quem está na rodada e, desde
+  02/12/2026, a **data** (campo "📅 Data da rodada" no topo do painel, já
+  com a data atual; nunca no futuro). A data só vai pra planilha se mudou
+  (`ajustarInsightRodada`, no `Code.gs`), e o 📜 Registro diz "data A → B".
+  Um Code.gs antigo ignoraria a data calado; por isso o app confere a
+  resposta e avisa. **Precisa do Code.gs `2026-12-02-insight-data`.**
+- **As rodadas vêm pela data**, não pela ordem em que foram registradas
+  (`listarInsightRodadas`; mesma data = ordem de registro). Assim uma
+  rodada registrada com outra data, ou com a data corrigida, entra no lugar
+  certo na lista, no gráfico de tendência e nas "últimas 20" da planilha.
+
 **Relatório individual** — um card do menu do organizador, nas 7 divisões
 (`js/telas/relatorio-individual.js`, contas em
 `js/dominio/relatorio-individual.js`). Numa divisão lista os integrantes

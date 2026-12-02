@@ -4,7 +4,7 @@ import { loadInsightStats } from '../dados/carregar.js';
 import { api } from '../nucleo/api.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
-import { dataISOdeBR, valorDoCampo } from '../nucleo/util.js';
+import { dataISOdeBR, formatDataBR, hojeISO, valorDoCampo } from '../nucleo/util.js';
 
 export async function confirmarInsightRodada() {
   // Le o campo antes de travar o botao - so existe no DOM se "Registrar com
@@ -51,6 +51,7 @@ export function iniciarAjusteInsightRodada(id) {
   state.insightAjusteMembroIds = (r.membros || []).map(m => m.id);
   state.insightAjusteMostrarAdicionar = false;
   state.insightAjusteDivisoesExpandidas = new Set();
+  state.insightAjusteData = formatDataBR(r.data);
   state.insightResultado = null;
   state.insightErro = null;
   render();
@@ -62,6 +63,7 @@ export function cancelarAjusteInsightRodada() {
   state.insightAjusteInfo = {};
   state.insightAjusteMostrarAdicionar = false;
   state.insightAjusteDivisoesExpandidas = new Set();
+  state.insightAjusteData = '';
   state.insightMarcacoes = {};
   (state.insightStats ? state.insightStats.membros : []).forEach(m => { state.insightMarcacoes[m.id] = false; });
   render();
@@ -76,6 +78,19 @@ export async function salvarAjusteInsightRodada() {
     return render();
   }
   const id = state.insightEditandoRodadaId;
+  // A data tambem se corrige aqui (02/12/2026). So vai pra planilha se mudou.
+  const rodada = (state.insightRodadasHistorico || []).find(x => x.id === id) || {};
+  const brutoData = (state.insightAjusteData || '').trim();
+  const novaData = dataISOdeBR(brutoData);
+  if (!novaData) {
+    state.insightErro = brutoData ? `"${brutoData}" não é uma data válida - escreva como 21/09/2026` : 'Escreva a data da rodada.';
+    return render();
+  }
+  if (novaData > hojeISO()) {
+    state.insightErro = 'A data da rodada não pode ser no futuro.';
+    return render();
+  }
+  const mudouData = novaData !== rodada.data;
   state.insightSalvando = true;
   state.insightErro = null;
   render();
@@ -83,14 +98,19 @@ export async function salvarAjusteInsightRodada() {
     const r = await api('insightRodadaAjustar', {
       id,
       marcacoes: JSON.stringify(state.insightMarcacoes),
-      membroIds: state.insightAjusteMembroIds.join(',')
+      membroIds: state.insightAjusteMembroIds.join(','),
+      ...(mudouData ? { data: novaData } : {})
     });
+    // Code.gs de antes de 02/12/2026 ignora a data calado: avisa em vez de
+    // dizer que deu certo.
+    if (mudouData && r.data !== novaData) throw new Error('A lista foi salva, mas a data não mudou: a planilha precisa da versão nova do Code.gs.');
     state.insightResultado = { ajuste: true, percentual: r.percentual, totalSim: r.totalSim, totalElegiveis: r.totalElegiveis };
     state.insightEditandoRodadaId = null;
     state.insightAjusteMembroIds = [];
     state.insightAjusteInfo = {};
     state.insightAjusteMostrarAdicionar = false;
     state.insightAjusteDivisoesExpandidas = new Set();
+    state.insightAjusteData = '';
     await loadInsightStats();
   } catch (e) {
     state.insightErro = e.message;
