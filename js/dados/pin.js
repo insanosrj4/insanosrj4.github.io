@@ -6,7 +6,7 @@
 // Propriedades do Script do Apps Script (ver verificarPin no Code.gs) e
 // nunca chega ao aparelho de ninguem.
 
-import { api } from '../nucleo/api.js';
+import { anotarErroPego, api } from '../nucleo/api.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
 
@@ -32,6 +32,7 @@ export async function conferirPin({ campo, escopo, chaveVerificando, chaveErro, 
     }
     else state[chaveErro] = 'PIN incorreto.';
   } catch (e) {
+    anotarErroPego(e);
     state[chaveErro] = 'Não consegui verificar (' + e.message + '). Tente de novo.';
   }
   state[chaveVerificando] = false;

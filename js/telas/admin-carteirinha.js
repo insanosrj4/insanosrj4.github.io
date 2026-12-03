@@ -14,7 +14,7 @@
 // a pedido, ha Imagem, PDF e WhatsApp no topo da carteirinha aberta - e no
 // topo da lista, pra varias de uma vez (marcando quem vai, ou todos).
 
-import { api, apiPost } from '../nucleo/api.js';
+import { anotarErroPego, api, apiPost } from '../nucleo/api.js';
 import { LOGO_SRC } from '../nucleo/imagens.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -275,6 +275,7 @@ async function buscarCadastro(id) {
     if (state.carteirinhaMembroId !== id || !state.carteirinhaCadastro) return;
     state.carteirinhaCadastro = { carregando: false, erro: null, ficha: r.ficha || null };
   } catch (e) {
+    anotarErroPego(e);
     if (state.carteirinhaMembroId !== id || !state.carteirinhaCadastro) return;
     state.carteirinhaCadastro = { carregando: false, erro: e.message, ficha: null };
   }
@@ -441,7 +442,7 @@ export function atualizarCampoCarteirinha(el) {
     render();
     reduzirFoto(el.files[0])
       .then(url => { if (state.carteirinhaForm) state.carteirinhaForm.foto = url; })
-      .catch(e => mostrarAviso('Não consegui usar essa foto: ' + e.message))
+      .catch(e => { anotarErroPego(e, 'Foto da carteirinha'); mostrarAviso('Não consegui usar essa foto: ' + ((e && e.message) || 'o arquivo não abriu')); })
       .finally(() => { state.carteirinhaFotoProcessando = false; render(); });
     return true;
   }
@@ -484,6 +485,7 @@ export async function carregarCadastroLink() {
     const r = await api('cadastroLista');
     state.cadastroLink = { aberto: !!r.aberto, ...resumoDoCadastro(r.membros) };
   } catch (e) {
+    anotarErroPego(e);
     state.cadastroLinkErro = e.message;
   }
   state.cadastroLinkCarregando = false;
@@ -501,6 +503,7 @@ async function buscar(id) {
     state.carteirinhaFicha = f.ficha || {};
     state.carteirinhaPct = pctDoRelatorio(rel);
   } catch (e) {
+    anotarErroPego(e);
     if (state.carteirinhaMembroId !== id) return;
     state.carteirinhaErro = e.message;
   }
@@ -579,6 +582,7 @@ export const acoes = {
       const r = await api('cadastroLinkSalvar', { aberto: !l.aberto });
       mostrarAviso(r.aberto ? '🔓 Link aberto - já pode mandar pro grupo' : '🔒 Link fechado');
     } catch (err) {
+      anotarErroPego(err);
       // O balao do api() ja explica o erro (nucleo/falhas.js).
     }
     state.cadastroLinkSalvando = false;
@@ -684,6 +688,7 @@ export const acoes = {
         .map(m => ({ membro: m, ficha: fichas[m.id], pct: pcts[m.id] === undefined ? null : pcts[m.id] }));
       window.scrollTo(0, 0);
     } catch (err) {
+      anotarErroPego(err);
       state.carteirinhasErro = err.message;
     }
     state.carteirinhasCarregando = false;
@@ -762,6 +767,7 @@ export const acoes = {
       state.carteirinhaForm = null;
       mostrarAviso('✅ Carteirinha salva');
     } catch (err) {
+      anotarErroPego(err);
       state.carteirinhaMsg = 'Não consegui salvar: ' + err.message + '.';
     } finally {
       state.carteirinhaSalvando = false;

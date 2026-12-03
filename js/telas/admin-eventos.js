@@ -20,7 +20,7 @@ import { salvarOuAvisar } from '../dados/carregar.js';
 import { paramsDeEvento } from '../fila/presenca.js';
 import { copyReportToClipboard, exportarRelatorioPdfAdmin, gerarRelatorio } from '../fluxos/relatorio.js';
 import { render } from '../nucleo/render.js';
-import { api } from '../nucleo/api.js';
+import { anotarErroPego, api } from '../nucleo/api.js';
 import { imagemResultadoEvento, mostrarPreviaImagem } from '../ui/imagem.js';
 
 // A data do evento como pastilha no canto superior direito do card - a
@@ -704,6 +704,7 @@ export const acoes = {
       const r = await api('presencas', { eventoId: id });
       state.reportData[id] = r.presencas || {};
     } catch (err) {
+      anotarErroPego(err);
       state.relatorioParcialErro = err.message;
     }
     if (state.relatorioParcialCarregando === id) state.relatorioParcialCarregando = null;

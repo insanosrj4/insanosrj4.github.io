@@ -14,7 +14,8 @@
 
 import { escoposNaOrdemOficial } from './nucleo/config.js';
 import { escapeHtml, mascaraData, dataISOdeBR, hojeISO } from './nucleo/util.js';
-import { apiPost } from './nucleo/api.js';
+import { anotarErroPego, apiPost, definirPagina } from './nucleo/api.js';
+import { ligarErrosDeTela } from './fila/erros-de-tela.js';
 import { PARTES_FICHA, CAMPOS_FICHA, MATERIAIS_COLETE, OBSERVACOES_ADMISSAO, divisaoDaPasta, nomeDivisaoAdmissao,
   mascaraCpf, mascaraCep, mascaraTelefone, campoVisivel, conferirFicha, fichaParaEnvio } from './dominio/admissao.js';
 
@@ -302,6 +303,7 @@ async function enviar() {
     enviado = true;
     desenharRecebida(valores.nomeColete);
   } catch (e) {
+    anotarErroPego(e);
     const semRede = e instanceof TypeError;
     avisoDeEnvio(semRede
       ? 'Não deu pra enviar. Confira a internet e toque em "Enviar ficha" de novo - nada do que você escreveu se perdeu.'
@@ -336,6 +338,10 @@ function desenharLinkErrado() {
       Ele não diz de qual divisão é a ficha. Peça o link certo ao ADM da sua divisão.
     </div>`;
 }
+
+// Erro aqui tambem vai pro Registro (03/12/2026), com o nome da pagina.
+definirPagina('Ficha de admissão' + (nomeDivisao ? ' · ' + nomeDivisao : ''));
+ligarErrosDeTela();
 
 if (divisao) desenharFicha();
 else desenharLinkErrado();

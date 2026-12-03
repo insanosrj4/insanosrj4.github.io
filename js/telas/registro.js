@@ -6,7 +6,7 @@
 // So o Regional: o botao so aparece no menu do organizador do Regional, e
 // a planilha recusa a leitura com qualquer outro PIN.
 
-import { api } from '../nucleo/api.js';
+import { anotarErroPego, api } from '../nucleo/api.js';
 import { escoposEmOrdemDeExibicao } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { motivoLegivel } from '../nucleo/falhas.js';
@@ -40,6 +40,7 @@ async function carregarRegistro(mais) {
     state.registroLinhas = atuais.concat(r.linhas || []);
     state.registroTemMais = !!r.temMais;
   } catch (e) {
+    anotarErroPego(e);
     state.registroErro = e.message;
     if (!mais) state.registroLinhas = null;
   }
@@ -99,7 +100,7 @@ function filtros() {
     `<button class="chip-option ${ativo ? 'active' : ''}" data-action="${acao}" data-value="${escapeHtml(valor)}">${rotulo}</button>`;
   return `
     <div class="card registro-filtros">
-      <div class="fin-explica" style="margin-top:0;">Tudo o que foi gravado pelo app nos últimos 90 dias, do mais recente pro mais antigo. Os erros ficam em vermelho, com o motivo. "Sem PIN" são as confirmações de presença e as fichas de admissão.</div>
+      <div class="fin-explica" style="margin-top:0;">Tudo o que foi gravado pelo app nos últimos 90 dias, do mais recente pro mais antigo, e todo erro: gravação recusada, erro ao carregar, sem conexão, erro do app e da tela. Os erros ficam em vermelho, com o motivo. Erro sem internet chega quando a internet volta, com a hora em que aconteceu. "Sem PIN" são as confirmações de presença, a ficha, a Mesa e o Atualizar-cadastro.</div>
       <div class="registro-chips">
         ${chip('registro-erros', '0', !state.registroSoErros, 'Tudo')}
         ${chip('registro-erros', '1', state.registroSoErros, '❌ Só erros')}

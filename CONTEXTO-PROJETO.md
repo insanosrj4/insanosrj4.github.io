@@ -1599,6 +1599,48 @@ Pedido em 17/11/2026, para achar erro sem depender de alguém saber explicar.
   chama `limparRegistroAntigo`.
 - **Precisa do Code.gs na versão `2026-11-17-registro` ou mais nova.**
 
+**Todo erro entra** (03/12/2026, pedido do Social Regional, depois de um
+aviso do Insight que não apareceu no "Só erros": a planilha antiga respondeu
+OK e quem achou o problema foi o app). O "relatório" dos erros é a própria
+lista, com o filtro ❌ Só erros; não há resumo nem exportação. Aviso de
+preenchimento ("Escreva a data") e PIN digitado errado **não** entram: não
+são erro, são digitação.
+
+- **📥 Erro ao carregar:** leitura que a planilha recusou ou que quebrou lá
+  dentro (`ROTULOS_LEITURA` e `anotarErroDeLeitura`, no `Code.gs`). Só as
+  leituras da lista; o `verificarPin` e ação desconhecida ficam fora. Freio
+  de 300 por dia.
+- **📶 Sem conexão:** o pedido que a planilha nunca viu (internet caiu,
+  demorou mais de 20s, Google fora do ar). Quem anota é o celular: o `api()`
+  e o `apiPost()` chamam `anotarErro('conexao', …)` quando não houve
+  resposta. Como sem internet não dá pra mandar, a lista fica no
+  `localStorage` (até 20; o mesmo erro na mesma tela só soma "vezes") e sai
+  pela ação `erroApp` logo em seguida, quando volta a internet (`online`) ou
+  na próxima vez que a página abre (`enviarErrosPendentes`). Chegando 5
+  minutos depois ou mais, o detalhe diz "aconteceu 03/12 às 14:32". Uma
+  demora pode ter gravado mesmo assim: aí aparece o OK da planilha **e** o
+  "Sem conexão" do celular.
+- **🧩 Erro no app:** o problema que o próprio app acha depois de a planilha
+  dizer OK (hoje, a data do Insight que não mudou). Anota com
+  `anotarErro('app', …)` e marca o erro com `jaAnotado`, pra não ir duas vezes.
+- **Erro na tela:** o de sempre, agora pela mesma fila (antes era um
+  `sendBeacon`, que sem internet se perdia), e ligado também na ficha, na
+  Mesa e no Atualizar-cadastro (`definirPagina` dá o nome da página).
+- **O defeito que a tela pegou:** os ~80 `catch` das telas, fluxos e
+  leituras chamam `anotarErroPego(e)` (em `nucleo/api.js`). Ele deixa passar
+  o que veio da planilha (`daPlanilha`, já anotado lá ou como Sem conexão) e o
+  já anotado (`jaAnotado`); o resto é defeito do app e entra como "Erro na
+  tela". A validação de digitação fica fora dos `try`, então não entra. Ficam
+  sem ele, de propósito, os `catch` que esperam falhar e têm saída pronta:
+  montar link, copiar (tem plano B), vibrar, fonte, foto que vira emblema na
+  imagem, compartilhar cancelado e a busca de CEP (serviço de fora). Catch
+  novo de tela: chamar `anotarErroPego`.
+- O detalhe diz a tela e o que se tentava ("ao gravar: Caixinha: mês", "ao
+  carregar a caixinha"), com os rótulos do próprio `Code.gs`.
+- **Precisa do Code.gs `2026-12-03-registro-erros`.** Com o antigo, o app
+  novo funciona: os erros do celular entram como "Erro na tela", sem o
+  detalhe, e o erro ao carregar não entra.
+
 ## A convocação: o app lê e escreve
 
 Este é um ciclo fechado que vale entender junto, porque as duas pontas usam

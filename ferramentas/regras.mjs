@@ -2125,7 +2125,7 @@ log('=== ficha de admissão: máscaras, CPF e a conferência antes de enviar ===
   confere('acento no começo da frase', F.motivoLegivel('Divisao desconhecida'), 'Divisão desconhecida.');
   confere('palavra que só parece (sobre, nação) fica', F.motivoLegivel('Escreva sobre o padrao'), 'Escreva sobre o padrão.');
   confere('leitura não tem balão', F.explicarFalha('estoqueAdm', {}, new Error('x')), null);
-  const { aparelhoCurto } = await import(url('fila/erros-de-tela.js'));
+  const { aparelhoCurto } = await import(url('nucleo/api.js'));
   confere('o aparelho, curto', [
     aparelhoCurto('Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'),
     aparelhoCurto('Mozilla/5.0 (Linux; Android 13; SAMSUNG SM-A325M) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0 Mobile Safari/537.36'),
@@ -2177,6 +2177,57 @@ log('=== ficha de admissão: máscaras, CPF e a conferência antes de enviar ===
   confere('virada de ano', painelEstoqueAdm([], [], '2027-02-10').meses, []);
   confere('meses na virada', painelEstoqueAdm([], [{ tipo:'entrada', quantidade:1, data:'2026-12-01' }], '2027-02-10').meses.map(m => m.mes),
     ['2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02']);
+}
+{
+  log('');
+  log('=== os erros que a planilha não viu: guardados no celular (nucleo/api.js) ===');
+  const guardado = {};
+  globalThis.localStorage = { getItem: k => (k in guardado ? guardado[k] : null), setItem: (k, v) => { guardado[k] = String(v); } };
+  const enviados = [];
+  let internet = false;
+  globalThis.fetch = async (_, op) => {
+    if (!internet) throw new TypeError('Failed to fetch');
+    enviados.push(JSON.parse(op.body));
+    return { json: async () => ({ ok: true }) };
+  };
+  const esperar = () => new Promise(r => setTimeout(r, 0));
+  const A = await import(url('nucleo/api.js'));
+  const pendentes = () => JSON.parse(guardado['insanos-erros-para-o-registro'] || '[]');
+  A.definirPagina('Mesa');
+  A.anotarErro('conexao', 'Falha de conexao', 'caixinhaSalvar');
+  await esperar();
+  A.anotarErro('conexao', 'Falha de conexao', 'caixinhaSalvar');
+  await esperar();
+  confere('sem internet fica guardado, e o repetido só soma', pendentes().map(e => [e.tipo, e.acao, e.tela, e.vezes]),
+    [['conexao', 'caixinhaSalvar', 'Mesa', 2]]);
+  A.anotarErro('conexao', '', 'caixinhaSalvar');
+  A.anotarErro('conexao', 'x', 'erroApp');
+  await esperar();
+  confere('vazio, e o próprio envio de erro, não entram', pendentes().length, 1);
+  internet = true;
+  await A.enviarErrosPendentes();
+  confere('a internet voltou: vai com a hora e as vezes', enviados.map(e => [e.action, e.tipo, e.acao, e.vezes, /^\d{2}\/\d{2} às \d{2}:\d{2}$/.test(e.quando)]),
+    [['erroApp', 'conexao', 'caixinhaSalvar', 2, true]]);
+  confere('e sai do celular', pendentes(), []);
+
+  // O erro que a tela pegou: so o defeito do app vai.
+  internet = false;
+  const daPlanilha = Object.assign(new Error('Quantidade maior que o saldo disponivel'), { daPlanilha: true });
+  A.anotarErroPego(daPlanilha);
+  const jaFoi = Object.assign(new Error('a data não mudou'), { jaAnotado: true });
+  A.anotarErroPego(jaFoi);
+  await esperar();
+  confere('o da planilha e o já anotado não vão de novo', pendentes(), []);
+  const defeito = new TypeError("Cannot read properties of undefined (reading 'itens')");
+  A.anotarErroPego(defeito);
+  A.anotarErroPego(defeito);
+  A.anotarErroPego({ type: 'error' }, 'Foto da carteirinha');
+  await esperar();
+  confere('o defeito vai uma vez só, como erro de tela', pendentes().map(e => [e.tipo, e.mensagem, e.vezes]),
+    [['tela', "Cannot read properties of undefined (reading 'itens')", 1], ['tela', 'Foto da carteirinha: evento error', 1]]);
+  internet = true;
+  await A.enviarErrosPendentes();
+  A.definirPagina('');
 }
 log(falhas === 0 ? 'TUDO OK' : `${falhas} FALHA(S) — veja acima`);
 fs.writeFileSync(SAIDA, linhas.join('\n'), 'utf8');

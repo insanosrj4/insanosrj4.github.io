@@ -2,7 +2,7 @@
 // livro de entradas/saidas. O saldo nunca e digitado: entrada soma, saida
 // subtrai, e anulamento preserva o historico.
 
-import { api } from '../nucleo/api.js';
+import { anotarErroPego, api } from '../nucleo/api.js';
 import { escoposEmOrdemDeExibicao } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -441,7 +441,7 @@ async function salvarTipo(id, tipo) {
     state.estoqueAdmDados = { itens:r.itens || [], movimentos:r.movimentos || [] };
     state.estoqueAdmTipoAberto = null;
     state.estoqueAdmTipoCriar = null;
-  } catch (e) { state.estoqueAdmMsg = { ok:false, texto:e.message }; }
+  } catch (e) { anotarErroPego(e); state.estoqueAdmMsg = { ok:false, texto:e.message }; }
   state.estoqueAdmSalvando = false; render();
 }
 
@@ -484,7 +484,7 @@ export const acoes = {
       state.estoqueAdmDados = { itens:r.itens || [], movimentos:r.movimentos || [] };
       state.estoqueAdmForm = null;
       state.estoqueAdmMsg = { ok:true, texto:`${f.tipo === 'entrada' ? 'Entrada' : 'Saída'} registrada com sucesso.` };
-    } catch (e) { state.estoqueAdmMsg = { ok:false, texto:e.message }; }
+    } catch (e) { anotarErroPego(e); state.estoqueAdmMsg = { ok:false, texto:e.message }; }
     state.estoqueAdmSalvando = false; render();
   },
   'estoque-adm-novo-tipo': async (id, target, action, e) => {
@@ -563,7 +563,7 @@ export const acoes = {
       state.estoqueAdmMsg = { ok:true, texto:'Lançamento anulado excluído.' };
       state.estoqueAdmExcluirId = null;
       state.estoqueAdmMovAberto = null;
-    } catch (e) { state.estoqueAdmMsg = { ok:false, texto:e.message }; }
+    } catch (e) { anotarErroPego(e); state.estoqueAdmMsg = { ok:false, texto:e.message }; }
     state.estoqueAdmSalvando = false; render();
   },
   'estoque-adm-anular-pedir': async (id, target, action, e) => { state.estoqueAdmAnularId = id; return render(); },
@@ -577,7 +577,7 @@ export const acoes = {
       state.estoqueAdmMsg = { ok:true, texto:'Lançamento anulado e estoque recalculado.' };
       state.estoqueAdmAnularId = null;
       state.estoqueAdmMovAberto = null;
-    } catch (e) { state.estoqueAdmMsg = { ok:false, texto:e.message }; }
+    } catch (e) { anotarErroPego(e); state.estoqueAdmMsg = { ok:false, texto:e.message }; }
     state.estoqueAdmSalvando = false; render();
   },
 };

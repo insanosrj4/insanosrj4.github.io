@@ -10,7 +10,7 @@
 //   Banco de ideias - as acoes que a divisao pode fazer;
 //   Textos - os textos prontos do Social, pra copiar pro WhatsApp.
 
-import { api, apiPost } from '../nucleo/api.js';
+import { anotarErroPego, api, apiPost } from '../nucleo/api.js';
 import { escopoPorChave } from '../nucleo/config.js';
 import { genId, state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -472,6 +472,7 @@ async function gravar(acao, params, aoGravar, avisoOk) {
     aoGravar(r);
     if (avisoOk) mostrarAviso(avisoOk);
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== escopo) return;
     state.acoesSociaisMsg = 'Não consegui salvar na planilha: ' + e.message + '.';
   } finally {
@@ -643,6 +644,7 @@ export const acoes = {
       state.acaoSocialRascunhoConfirmar = false;
       mostrarAviso('✅ Rascunho carregado');
     } catch (e) {
+      anotarErroPego(e);
       if (state.adminEscopo !== escopo) return;
       state.acoesSociaisMsg = 'Não consegui carregar o rascunho: ' + e.message + '.';
     } finally {
@@ -724,6 +726,7 @@ export const acoes = {
       fecharForm();
       mostrarAviso('✅ Ideia salva');
     } catch (e) {
+      anotarErroPego(e);
       if (state.adminEscopo !== escopo) return;
       state.acoesSociaisMsg = 'Não consegui salvar: ' + e.message + '.';
     }
@@ -745,6 +748,7 @@ export const acoes = {
       fecharForm();
       mostrarAviso('Ideia apagada');
     } catch (e) {
+      anotarErroPego(e);
       if (state.adminEscopo !== escopo) return;
       state.acoesSociaisMsg = 'Não consegui apagar: ' + e.message + '.';
     }

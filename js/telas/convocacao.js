@@ -12,7 +12,7 @@
 // A legenda (4) continua fixa, só para conferência.
 
 import { LEGENDA, TEXTOS_PADRAO, camposDoEvento, chamadaParaGuardar, dataDaChamada, enderecoDoEvento, horaParaEvento, montarConvocacao, peVazio, quadroMembros, responsavelDoCadastro, textoEfetivo } from '../dominio/convocacao.js';
-import { api, apiPost } from '../nucleo/api.js';
+import { anotarErroPego, api, apiPost } from '../nucleo/api.js';
 import { escopoPorChave } from '../nucleo/config.js';
 import { paramsDeEvento } from '../fila/presenca.js';
 import { caixa, guardarDigitado, quadro, quadroRoteiro, quadroTipo, textoFixo } from '../ui/quadros-chamada.js';
@@ -239,6 +239,7 @@ async function carregarResponsavel(ev) {
     state.textosChamada = state.convocacaoTextos;
     state.convocacaoRespEstado = 'pronto';
   } catch (e) {
+    anotarErroPego(e);
     if (state.convocacaoEventoId !== ev.id) return;
     state.convocacaoRespEstado = 'erro';
   }
@@ -297,6 +298,7 @@ export const acoes = {
       });
       state.convocacaoRespMsg = '✅ Salvo para ' + escopoPorChave(ev.categoria).nome + '.';
     } catch (err) {
+      anotarErroPego(err);
       state.convocacaoRespMsg = 'Não consegui salvar: ' + err.message + '.';
     }
     state.convocacaoRespSalvando = false;
@@ -337,6 +339,7 @@ export const acoes = {
       state.convocacaoTextoEditando = null;
       state.convocacaoTextoMsg = { chave, texto: texto ? '✅ Salvo para a RJ4 inteira.' : '✅ Voltou ao texto padrão.' };
     } catch (err) {
+      anotarErroPego(err);
       state.convocacaoTextoMsg = { chave, texto: 'Não consegui salvar: ' + err.message + '.' };
     }
     state.convocacaoTextoSalvando = false;
@@ -366,6 +369,7 @@ export const acoes = {
       state.events = state.events.map(x => x.id === ev.id ? atualizado : x);
       state.convocacaoEventoMsg = '✅ Salvo no evento.';
     } catch (err) {
+      anotarErroPego(err);
       state.convocacaoEventoMsg = 'Não consegui salvar no evento: ' + err.message + '.';
     }
     state.convocacaoEventoSalvando = false;

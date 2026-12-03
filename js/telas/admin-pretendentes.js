@@ -11,7 +11,7 @@
 // dois com confirmacao na propria ficha. As regras e o texto moram em
 // dominio/admissao.js.
 
-import { api } from '../nucleo/api.js';
+import { anotarErroPego, api } from '../nucleo/api.js';
 import { escoposNaOrdemOficial } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -409,6 +409,7 @@ export const acoes = {
       // O cadastro novo aparece em Membros sem tirar a tela do lugar.
       recarregarEventos();
     } catch (err) {
+      anotarErroPego(err);
       // O balao do api() ja explica o erro.
     }
     state.pretendenteSalvando = false;
@@ -426,6 +427,7 @@ export const acoes = {
       state.pretendenteConfirmar = null;
       mostrarAviso(`❌ Ficha de ${p.nomeColete || 'pretendente'} apagada`);
     } catch (err) {
+      anotarErroPego(err);
       // O balao do api() ja explica o erro.
     }
     state.pretendenteSalvando = false;
@@ -475,6 +477,7 @@ export const acoes = {
       mostrarAviso('✏️ Ficha corrigida');
       window.scrollTo(0, 0);
     } catch (err) {
+      anotarErroPego(err);
       // O balao do api() ja explica o erro.
     }
     state.pretendenteSalvando = false;

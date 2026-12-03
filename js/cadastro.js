@@ -14,7 +14,8 @@
 // toque fecharia o teclado do celular): as escolhas e as mascaras mexem
 // direto no elemento, como na ficha do pretendente.
 
-import { api, apiPost } from './nucleo/api.js';
+import { anotarErroPego, api, apiPost, definirPagina } from './nucleo/api.js';
+import { ligarErrosDeTela } from './fila/erros-de-tela.js';
 import { motivoLegivel } from './nucleo/falhas.js';
 import { dataISOdeBR, hojeISO, mascaraData } from './nucleo/util.js';
 import { campoVisivel, mascaraTelefone } from './dominio/admissao.js';
@@ -51,6 +52,7 @@ async function buscar() {
     c.membros = r.membros || [];
     irPara(c.escopo ? 'lista' : 'cards');
   } catch (e) {
+    anotarErroPego(e);
     c.erro = motivoLegivel(e.message);
     irPara('erro');
   }
@@ -155,6 +157,7 @@ async function enviar() {
     sujo = false;
     irPara('enviado');
   } catch (e) {
+    anotarErroPego(e);
     aviso(e instanceof TypeError
       ? 'Não deu pra enviar. Confira a internet e toque em "Enviar" de novo - nada do que você escreveu se perdeu.'
       : `Não deu pra enviar: ${motivoLegivel(e.message)}`);
@@ -206,4 +209,7 @@ window.addEventListener('beforeunload', (e) => {
   if (c.tela === 'form' && sujo) { e.preventDefault(); e.returnValue = ''; }
 });
 
+// Erro aqui tambem vai pro Registro (03/12/2026), com o nome da pagina.
+definirPagina('Atualizar-cadastro');
+ligarErrosDeTela();
 buscar();

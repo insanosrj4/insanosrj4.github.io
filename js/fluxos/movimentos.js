@@ -8,7 +8,7 @@
 // segundo de espera.
 
 import { TIPOS_MOVIMENTO, estaAfastado } from '../dominio/movimentos.js';
-import { api } from '../nucleo/api.js';
+import { anotarErroPego, api } from '../nucleo/api.js';
 import { cargosDoGrau, escopoPorChave, escoposEmOrdemDeExibicao } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -72,6 +72,7 @@ export async function confirmarMovimento() {
     // O livro na memoria ficou velho; a secao Entrada/Saida busca de novo.
     state.movimentosDados = null;
   } catch (e) {
+    anotarErroPego(e);
     state.movErro = 'Não consegui registrar: ' + e.message + '.';
   }
   state.movSalvando = false;
@@ -146,6 +147,7 @@ export async function salvarMudancaDeNivel(member, nivel) {
     state.nivelSalvando = false;
     return true;
   } catch (e) {
+    anotarErroPego(e);
     state.nivelErro = 'Não consegui salvar: ' + e.message + '.';
     state.nivelSalvando = false;
     render();
@@ -193,6 +195,7 @@ export async function confirmarGrauDoMembro() {
     mostrarAviso(`✅ Grau confirmado${m ? ` — ${m.nome}` : ''}`);
     state.grauMembroId = null;
   } catch (e) {
+    anotarErroPego(e);
     state.grauErro = 'Não consegui confirmar: ' + e.message + '.';
   }
   state.grauSalvando = false;
@@ -255,6 +258,7 @@ export async function salvarDatasDeIngresso() {
       + (r.recusados ? ` ${r.recusados} de outra divisão ficaram de fora.` : '') };
     mostrarAviso('🗓️ Datas salvas');
   } catch (e) {
+    anotarErroPego(e);
     // A lista fica como estava: a pessoa tenta de novo.
     state.entradasMsg = { ok: false, texto: /Acao desconhecida/.test(e.message)
       ? 'A planilha ainda está com o Code.gs antigo. Publique a versão nova no Apps Script e tente de novo.'

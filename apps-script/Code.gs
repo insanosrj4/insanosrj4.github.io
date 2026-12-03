@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-12-02-insight-data';
+var VERSAO = '2026-12-03-registro-erros';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -637,8 +637,35 @@ var ROTULOS_REGISTRO = {
   cadastroCompletar: 'Carteirinha pelo link', cadastroLinkSalvar: 'Link Atualizar-cadastro'
 };
 
+// As leituras que, quando falham, entram no Registro como "Erro ao carregar"
+// (03/12/2026). Leitura que da certo continua fora. Acao que nao esta aqui
+// (o verificarPin, um PIN digitado errado; ou um endereco montado a mao)
+// tambem fica fora. O texto completa "ao carregar ...".
+var ROTULOS_LEITURA = {
+  dados: 'os eventos e os integrantes', presencas: 'as respostas do evento', estatisticas: 'os relatórios',
+  rankPresenca: 'o Rank de Presença', insightEstatisticas: 'o Insight', insightRodadas: 'as rodadas de Insight',
+  relatorioIndividual: 'o relatório individual', relatorioIndividualVarios: 'os relatórios individuais',
+  responsavel: 'o responsável da chamada', doacoes: 'as doações', caixinha: 'a caixinha', movimentos: 'a Entrada/Saída',
+  estoqueAdm: 'o Estoque ADM', acoesSociais: 'as Ações Sociais', fichaMembro: 'a carteirinha', fichasVarias: 'as carteirinhas',
+  aniversarios: 'os aniversários', funcoesEspeciais: 'as Funções especiais', registro: 'o Registro',
+  pretendentes: 'as fichas dos pretendentes', pretendentesContagem: 'a contagem da Mesa', fichaCadastro: 'a ficha de cadastro',
+  cadastroLista: 'a lista do Atualizar-cadastro'
+};
+var ERROS_LEITURA_POR_DIA = 300;
+
+// O freio de cada dia, somando todo mundo: devolve false quando passou.
+function dentroDoFreio(nome, maximo) {
+  var cache = CacheService.getScriptCache();
+  var chave = nome + '-' + Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd');
+  var n = Number(cache.get(chave) || 0);
+  if (n >= maximo) return false;
+  cache.put(chave, String(n + 1), 21600);
+  return true;
+}
+
 // O que entra no lugar de executar() nas duas portas (doGet e doPost): roda
 // a acao e, se ela grava, anota no Registro. Anotar nunca derruba a acao.
+// Leitura que falha tambem e anotada (03/12/2026).
 function executarERegistrar(action, p) {
   var registra = ROTULOS_REGISTRO.hasOwnProperty(action);
   var antes = null;
@@ -651,8 +678,16 @@ function executarERegistrar(action, p) {
   }
   if (registra) {
     try { anotarNoRegistro(action, p, resposta, antes); } catch (e) { Logger.log('Registro falhou: ' + e); }
+  } else if (resposta && !resposta.ok && ROTULOS_LEITURA.hasOwnProperty(action)) {
+    try { anotarErroDeLeitura(action, p, resposta); } catch (e) { Logger.log('Registro falhou: ' + e); }
   }
   return resposta;
+}
+
+function anotarErroDeLeitura(action, p, r) {
+  if (!dentroDoFreio('erroLeitura', ERROS_LEITURA_POR_DIA)) return;
+  gravarNoRegistro([quandoAgoraRegistro(), 'Erro ao carregar', quemNoRegistro(action, p),
+    ROTULOS_LEITURA[action], 'Erro', String(r.erro || 'Erro'), '']);
 }
 
 function quandoAgoraRegistro() { return Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd HH:mm:ss'); }
@@ -821,17 +856,30 @@ function pelaMesa(p) { return String(p.origem || '') === 'mesa' ? 'pela Mesa' : 
 // Os erros que acontecem na TELA (um botao que quebra, uma tela que nao
 // desenha) - o app manda pelo sendBeacon. Publico (o erro pode acontecer
 // antes do PIN), entao tudo e cortado e tem o freio por dia.
+// Desde 03/12/2026 o celular manda mais que o erro de tela: tambem o que a
+// planilha nunca viu (sem conexao, demorou demais) e o que o proprio app
+// achou. Pode chegar depois (o celular guarda ate ter internet), entao vem
+// com a hora em que aconteceu e quantas vezes repetiu.
+var TIPOS_ERRO_APP = { conexao: 'Sem conexão', app: 'Erro no app', tela: 'Erro na tela' };
+// Chegou mais de 5 minutos depois? O detalhe diz quando foi de verdade.
+var ATRASO_PRA_DIZER_QUANDO = 5;
+
 function receberErroDoApp(p) {
-  var cache = CacheService.getScriptCache();
-  var chave = 'erroApp-' + Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd');
-  var n = Number(cache.get(chave) || 0);
-  if (n >= ERROS_APP_POR_DIA) return { ok: true };
-  cache.put(chave, String(n + 1), 21600);
+  if (!dentroDoFreio('erroApp', ERROS_APP_POR_DIA)) return { ok: true };
   var tela = linhaCurta(p.tela, 60);
   var mensagem = linhaCurta(p.mensagem, 300);
   if (!mensagem) return { ok: true };
   var escopo = ESCOPOS_NOME[String(p.escopo || '')] || SEM_PIN_REGISTRO;
-  gravarNoRegistro([quandoAgoraRegistro(), 'Erro na tela', escopo, tela ? 'tela: ' + tela : '', 'Erro', mensagem, linhaCurta(p.aparelho, 80)]);
+  var acao = String(p.acao || '');
+  var tentava = ROTULOS_REGISTRO.hasOwnProperty(acao) ? 'ao gravar: ' + ROTULOS_REGISTRO[acao]
+    : ROTULOS_LEITURA.hasOwnProperty(acao) ? 'ao carregar ' + ROTULOS_LEITURA[acao] : '';
+  var quando = /^\d{2}\/\d{2} às \d{2}:\d{2}$/.test(String(p.quando || '')) ? String(p.quando) : '';
+  var vezes = Math.floor(Number(p.vezes) || 1);
+  var detalhe = [tela ? 'tela: ' + tela : '', tentava,
+    quando && Number(p.atraso) >= ATRASO_PRA_DIZER_QUANDO ? 'aconteceu ' + quando : '',
+    vezes > 1 ? vezes + ' vezes' : ''].filter(function (x) { return x; }).join(' · ');
+  gravarNoRegistro([quandoAgoraRegistro(), TIPOS_ERRO_APP[String(p.tipo || '')] || 'Erro na tela', escopo, detalhe,
+    'Erro', mensagem, linhaCurta(p.aparelho, 80)]);
   return { ok: true };
 }
 

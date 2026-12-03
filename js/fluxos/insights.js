@@ -1,7 +1,7 @@
 // Acoes das rodadas de Insight: registrar, ajustar, excluir, remover membro.
 
 import { loadInsightStats } from '../dados/carregar.js';
-import { api } from '../nucleo/api.js';
+import { anotarErro, anotarErroPego, api } from '../nucleo/api.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
 import { dataISOdeBR, formatDataBR, hojeISO, valorDoCampo } from '../nucleo/util.js';
@@ -28,6 +28,7 @@ export async function confirmarInsightRodada() {
     state.insightDataEscolhida = '';
     await loadInsightStats();
   } catch (e) {
+    anotarErroPego(e);
     state.insightErro = e.message;
   }
   state.insightSalvando = false;
@@ -103,7 +104,14 @@ export async function salvarAjusteInsightRodada() {
     });
     // Code.gs de antes de 02/12/2026 ignora a data calado: avisa em vez de
     // dizer que deu certo.
-    if (mudouData && r.data !== novaData) throw new Error('A lista foi salva, mas a data não mudou: a planilha precisa da versão nova do Code.gs.');
+    // A planilha disse "salvo", entao ela anotou OK no Registro: quem anota o
+    // erro e o app (03/12/2026).
+    if (mudouData && r.data !== novaData) {
+      const erro = new Error('A lista foi salva, mas a data não mudou: a planilha precisa da versão nova do Code.gs.');
+      anotarErro('app', erro.message, 'insightRodadaAjustar');
+      erro.jaAnotado = true;
+      throw erro;
+    }
     state.insightResultado = { ajuste: true, percentual: r.percentual, totalSim: r.totalSim, totalElegiveis: r.totalElegiveis };
     state.insightEditandoRodadaId = null;
     state.insightAjusteMembroIds = [];
@@ -113,6 +121,7 @@ export async function salvarAjusteInsightRodada() {
     state.insightAjusteData = '';
     await loadInsightStats();
   } catch (e) {
+    anotarErroPego(e);
     state.insightErro = e.message;
   }
   state.insightSalvando = false;
@@ -125,6 +134,7 @@ export async function excluirInsightRodada(id) {
     await api('insightRodadaRemover', { id });
     await loadInsightStats();
   } catch (e) {
+    anotarErroPego(e);
     state.insightErro = e.message;
     render();
   }
@@ -135,6 +145,7 @@ export async function removerMembroInsight(id) {
     await api('insightMembroRemover', { id });
     await loadInsightStats();
   } catch (e) {
+    anotarErroPego(e);
     state.insightErro = e.message;
     render();
   }
@@ -145,6 +156,7 @@ export async function reincluirMembroInsight(id) {
     await api('insightMembroReincluir', { id });
     await loadInsightStats();
   } catch (e) {
+    anotarErroPego(e);
     state.insightErro = e.message;
     render();
   }

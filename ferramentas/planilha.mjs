@@ -2094,7 +2094,30 @@ log('=== o Registro (tudo que grava, com data e hora) ===');
   confere('a carteirinha diz só de quem é', porColuna(p.abas.Registro.dados[p.abas.Registro.dados.length - 2]).detalhe, 'Costa');
   confere('o afastamento diz quem, sem o motivo', porColuna(ultima()).detalhe.startsWith('Amorim · afastamento'), true);
 
+  const antesDoNaoExiste = p.abas.Registro.dados.length;
   confere('ação que nem existe não quebra nada', X('naoExiste', {}).ok, false);
+  confere('e não entra no Registro', p.abas.Registro.dados.length, antesDoNaoExiste);
+
+  // 03/12/2026: leitura que falha entra; o PIN digitado errado, nao.
+  const antesLeitura = p.abas.Registro.dados.length;
+  X('verificarPin', { escopo:'barra', pin:'0000' });
+  confere('o PIN digitado errado não entra', p.abas.Registro.dados.length, antesLeitura);
+  X('caixinha', { escopo:'barra', pin:'0000', divisao:'barra' });
+  confere('leitura recusada entra como "Erro ao carregar"', ultima().slice(1),
+    ['Erro ao carregar', 'Barra - RJ4', 'a caixinha', 'Erro', 'Sem permissao - entre no modo organizador de novo', '']);
+
+  // O que a planilha nunca viu: o celular manda depois, com a hora de verdade.
+  X('erroApp', { tipo:'conexao', mensagem:'Falha de conexao', acao:'caixinhaSalvar', tela:'admin · caixinha', escopo:'barra',
+    quando:'03/12 às 14:32', atraso:40, vezes:3, aparelho:'Android 14 · Chrome' });
+  confere('sem conexão, chegando depois, com a hora e as vezes', ultima().slice(1),
+    ['Sem conexão', 'Barra - RJ4', 'tela: admin · caixinha · ao gravar: Caixinha: mês · aconteceu 03/12 às 14:32 · 3 vezes', 'Erro', 'Falha de conexao', 'Android 14 · Chrome']);
+  X('erroApp', { tipo:'conexao', mensagem:'A conexao demorou demais', acao:'estoqueAdm', tela:'Mesa', quando:'lixo', atraso:99 });
+  confere('leitura que não chegou; hora fora do formato é ignorada', ultima().slice(1, 4),
+    ['Sem conexão', 'Sem PIN', 'tela: Mesa · ao carregar o Estoque ADM']);
+  X('erroApp', { tipo:'app', mensagem:'A lista foi salva, mas a data não mudou', acao:'insightRodadaAjustar', tela:'admin · insights',
+    escopo:'regional', quando:'03/12 às 14:32', atraso:0 });
+  confere('o erro que o próprio app achou (na hora: sem "aconteceu")', ultima().slice(1, 4),
+    ['Erro no app', 'Regional RJ4', 'tela: admin · insights · ao gravar: Insight: rodada corrigida']);
 
   // O erro da tela do celular.
   X('erroApp', { mensagem:'Cannot read properties of undefined', tela:'admin · estoque-adm-estoque', aparelho:'Android 14 · Chrome', escopo:'regional' });
@@ -2112,7 +2135,7 @@ log('=== o Registro (tudo que grava, com data e hora) ===');
   confere('o mais recente primeiro', todos[0].acao, 'Erro na tela');
   confere('só erros', contexto.executar('registro', { ...reg, soErros:'1' }).linhas.every(l => !l.ok), true);
   confere('por divisão', contexto.executar('registro', { ...reg, divisao:'Barra - RJ4' }).linhas.map(l => l.acao),
-    ['Entrada/Saída', 'Carteirinha salva', 'Evento apagado']);
+    ['Sem conexão', 'Erro ao carregar', 'Entrada/Saída', 'Carteirinha salva', 'Evento apagado']);
   const pagina = contexto.executar('registro', { ...reg, limite:2 });
   confere('de 2 em 2, com "ver mais"', [pagina.linhas.length, pagina.temMais], [2, true]);
 

@@ -11,7 +11,7 @@ import { carregarCaixinha, carregarDoacoes } from '../dados/carregar.js';
 import { divisoesContribuintes, formatReais, lerValor, nomeDoMes, vocabularioCaixinha } from '../dominio/caixinha.js';
 import { formatKg } from '../dominio/doacoes.js';
 import { lerQuantidade, textoQuantidade } from '../dominio/estoque.js';
-import { api, apiPost } from '../nucleo/api.js';
+import { anotarErroPego, api, apiPost } from '../nucleo/api.js';
 import { CATEGORIA_ENTRADA_CAIXINHA } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -54,6 +54,7 @@ export async function salvarDoacoes(linhas = []) {
     state.doacoesSalvando = false;
     return carregarDoacoes();
   } catch (e) {
+    anotarErroPego(e);
     // A marcacao fica na tela: a pessoa tenta de novo sem refazer nada.
     state.doacoesMsg = { ok: false, texto: 'Não consegui salvar: ' + e.message + '.' };
   }
@@ -102,6 +103,7 @@ export async function salvarCaixinha() {
     state.caixinhaSalvando = false;
     return carregarCaixinha();
   } catch (e) {
+    anotarErroPego(e);
     state.caixinhaMsg = { ok: false, texto: 'Não consegui salvar: ' + e.message + '.' };
   }
   state.caixinhaSalvando = false;
@@ -120,6 +122,7 @@ export async function removerMesCaixinha() {
     state.caixinhaSalvando = false;
     return carregarCaixinha();
   } catch (e) {
+    anotarErroPego(e);
     state.caixinhaMsg = { ok: false, texto: 'Não consegui excluir: ' + e.message + '.' };
   }
   state.caixinhaSalvando = false;
@@ -207,6 +210,7 @@ export async function definirSaldoInicial() {
     state.caixinhaFinSalvando = false;
     return carregarCaixinha();
   } catch (e) {
+    anotarErroPego(e);
     state.caixinhaFinConfirmarSaldo = false;
     state.caixinhaFinMsg = { ok: false, texto: textoDoErro(e, 'salvar') };
   }
@@ -232,6 +236,7 @@ export async function salvarLancamentoFinanceiro() {
     state.caixinhaFinSalvando = false;
     return carregarCaixinha();
   } catch (e) {
+    anotarErroPego(e);
     // O formulario fica aberto como estava: a pessoa tenta de novo.
     state.caixinhaFinMsg = { ok: false, texto: textoDoErro(e, 'salvar') };
   }
@@ -250,6 +255,7 @@ export async function removerLancamentoFinanceiro(id) {
     state.caixinhaFinSalvando = false;
     return carregarCaixinha();
   } catch (e) {
+    anotarErroPego(e);
     state.caixinhaFinMsg = { ok: false, texto: 'Não consegui excluir: ' + e.message + '.' };
   }
   state.caixinhaFinSalvando = false;
@@ -301,6 +307,7 @@ export async function lancarNoEstoque() {
     state.estoqueForm = null;
     state.estoqueMsg = null;
   } catch (e) {
+    anotarErroPego(e);
     state.estoqueMsg = { ok: false, texto: textoDoErro(e, 'lançar') };
   }
   state.estoqueSalvando = false;
@@ -318,6 +325,7 @@ export async function anularNoEstoque(id) {
     mostrarAviso('↩️ Lançamento anulado');
     state.estoqueAnularId = null;
   } catch (e) {
+    anotarErroPego(e);
     state.estoqueMsg = { ok: false, texto: textoDoErro(e, 'anular') };
   }
   state.estoqueSalvando = false;

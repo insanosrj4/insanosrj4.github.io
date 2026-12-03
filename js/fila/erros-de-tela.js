@@ -3,33 +3,21 @@
 // Code.gs), com a tela em que a pessoa estava e o aparelho - assim da pra
 // achar o que aconteceu mesmo quando ninguem sabe explicar.
 //
+// Desde 03/12/2026 vao pela fila do api.js (anotarErro), a mesma dos erros
+// de conexao: sem internet, ficam guardados no celular e saem depois. Antes
+// iam por sendBeacon, que sem internet se perdia.
+//
 // Os erros da planilha (a gravacao recusada, a internet que caiu) NAO vem
-// por aqui: a recusa ja e anotada pela propria planilha, e sem internet nao
-// ha como mandar. O api() marca esses com `daPlanilha`.
+// por aqui: o api() ja cuida deles e marca com `daPlanilha`. O erro que o
+// app ja anotou por conta propria vem com `jaAnotado`.
+//
+// Ligado nas quatro paginas: o app, a ficha, a Mesa e o Atualizar-cadastro.
 
-import { apiBeacon } from '../nucleo/api.js';
-import { state } from '../nucleo/estado.js';
+import { anotarErro, enviarErrosPendentes } from '../nucleo/api.js';
 
-// No maximo 5 por vez que o app e aberto, e o mesmo erro uma vez so.
+// No maximo 5 por vez que a pagina e aberta, e o mesmo erro uma vez so.
 const MAXIMO = 5;
 const enviados = new Set();
-
-// "Android 14 · Chrome", "iPhone iOS 17 · Safari", "Windows · Edge".
-export function aparelhoCurto(ua) {
-  const t = String(ua || '');
-  const android = /Android (\d+)/.exec(t);
-  const ios = /(iPhone|iPad).*? OS (\d+)/.exec(t);
-  const sistema = android ? 'Android ' + android[1] : ios ? ios[1] + ' iOS ' + ios[2]
-    : /Windows/.test(t) ? 'Windows' : /Mac OS/.test(t) ? 'Mac' : /Linux/.test(t) ? 'Linux' : 'Outro';
-  const navegador = /SamsungBrowser/.test(t) ? 'Samsung' : /Edg\//.test(t) ? 'Edge' : /OPR\//.test(t) ? 'Opera'
-    : /Firefox|FxiOS/.test(t) ? 'Firefox' : /Chrome|CriOS/.test(t) ? 'Chrome' : /Safari/.test(t) ? 'Safari' : 'Outro';
-  return sistema + ' · ' + navegador;
-}
-
-// Em que tela a pessoa estava: a view e, no organizador, a aba.
-function telaAtual() {
-  return [state.view, state.view === 'admin' ? state.adminTab : ''].filter(Boolean).join(' · ');
-}
 
 // Ruido de navegador que nao diz nada: erro de script de outro site (o
 // navegador esconde o texto) e o aviso do ResizeObserver.
@@ -40,11 +28,12 @@ function mandar(mensagem) {
   if (eRuido(msg) || enviados.has(msg) || enviados.size >= MAXIMO) return;
   enviados.add(msg);
   try {
-    apiBeacon('erroApp', { mensagem: msg, tela: telaAtual(), escopo: state.adminEscopo || '', aparelho: aparelhoCurto(navigator.userAgent) });
+    anotarErro('tela', msg);
   } catch (e) { /* sem como avisar - e nao pode virar outro erro */ }
 }
 
-// Ligado uma vez, na partida do app.
+// Ligado uma vez, na partida da pagina. Tambem e a hora de mandar o que
+// ficou guardado de outra vez, e de mandar de novo quando a internet volta.
 export function ligarErrosDeTela() {
   window.addEventListener('error', (e) => {
     const onde = e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : '';
@@ -52,7 +41,9 @@ export function ligarErrosDeTela() {
   });
   window.addEventListener('unhandledrejection', (e) => {
     const r = e.reason;
-    if (r && r.daPlanilha) return;
+    if (r && (r.daPlanilha || r.jaAnotado)) return;
     mandar(r && r.message ? r.message : String(r || ''));
   });
+  window.addEventListener('online', () => { enviarErrosPendentes(); });
+  enviarErrosPendentes();
 }

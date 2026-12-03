@@ -2,7 +2,7 @@
 
 import { loadEventStatus } from '../dados/carregar.js';
 import { gravarPendentes, pendentes, timerGravacao } from '../fila/presenca.js';
-import { api } from '../nucleo/api.js';
+import { anotarErroPego, api } from '../nucleo/api.js';
 import { state } from '../nucleo/estado.js';
 import { mostrarAviso } from '../nucleo/util.js';
 import { render } from '../nucleo/render.js';
@@ -48,6 +48,7 @@ export async function atualizarConfirmacoes() {
       mostrarAviso('↻ Respostas atualizadas');
     }
   } catch (e) {
+    anotarErroPego(e);
     mostrarAviso('Não consegui atualizar. Tente de novo.');
   }
   state.atualizandoStatus = false;

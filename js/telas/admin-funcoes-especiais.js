@@ -8,7 +8,7 @@
 // calendario, no mural, nos ranks ou no % do clube, e o contrario tambem.
 // Regras e textos em dominio/funcoes-especiais.js.
 
-import { api, apiPost } from '../nucleo/api.js';
+import { anotarErroPego, api, apiPost } from '../nucleo/api.js';
 import { STATUS, ehJustificada } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { IMG_FUNCOES_ESPECIAIS } from '../nucleo/imagens.js';
@@ -603,6 +603,7 @@ async function gravar(tarefa, sucesso) {
     state.funcoesSalvando = false;
     await carregarFuncoesEspeciais();
   } catch (e) {
+    anotarErroPego(e);
     state.funcoesMsg = { ok: false, texto: e.message };
     state.funcoesSalvando = false;
     render();
@@ -774,6 +775,7 @@ export const acoes = {
       if (state.funcoesDados) state.funcoesDados.config = r.config || {};
       state.funcoesCaveira01Aberto = false;
     } catch (err) {
+      anotarErroPego(err);
       state.funcoesMsg = { ok: false, texto: err.message };
     }
     state.funcoesSalvando = false;

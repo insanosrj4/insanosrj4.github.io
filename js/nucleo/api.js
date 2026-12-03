@@ -92,16 +92,19 @@ export async function api(action, params) {
   const url = API_URL + '?action=' + encodeURIComponent(action) + (query ? '&' + query : '');
 
   let ultimoErro;
+  let respondeu = false;
   for (let tentativa = 0; tentativa <= READ_RETRIES; tentativa++) {
     let r;
     try {
       r = await jsonp(url, READ_TIMEOUT);
     } catch (e) {
       ultimoErro = e;
+      respondeu = false;
       console.error('Falha em', action, 'tentativa', tentativa + 1, e);
       continue;
     }
     if (r && r.ok) return r;
+    respondeu = true;
     ultimoErro = new Error((r && r.erro) || 'A planilha recusou a operação');
     console.error('Recusado em', action, ultimoErro.message);
     // A planilha respondeu que NAO: tentar de novo da a mesma resposta, so
@@ -110,6 +113,10 @@ export async function api(action, params) {
   }
   // Marca de erro da planilha: o reporte de erros de tela (fila/erros-de-tela.js) ignora.
   if (ultimoErro) ultimoErro.daPlanilha = true;
+  // A planilha nem chegou a ver o pedido (sem internet, demorou demais, o
+  // Google fora do ar): ela nao tem como anotar, entao o celular anota.
+  // Quando ela respondeu "nao", quem anota e ela (executarERegistrar).
+  if (!respondeu) anotarErro('conexao', ultimoErro && ultimoErro.message, action);
   avisarFalha(action, params, ultimoErro);
   throw ultimoErro;
 }
@@ -134,17 +141,141 @@ export async function apiPost(action, params) {
   // trata como requisicao simples e nao dispara preflight OPTIONS - o Apps
   // Script nao responde a OPTIONS, entao um POST com Content-Type
   // "application/json" explicito falharia por CORS.
+  let respondeu = false;
   try {
     const r = await fetch(API_URL, {
       method: 'POST',
       body: JSON.stringify(Object.assign({ action: action }, comCredencial(action, params)))
     });
     const data = await r.json();
+    respondeu = true;
     if (!data || !data.ok) throw new Error((data && data.erro) || 'A planilha recusou a operação');
     return data;
   } catch (e) {
     if (e && typeof e === 'object') e.daPlanilha = true;
+    if (!respondeu) anotarErro('conexao', e && e.message, action);
     avisarFalha(action, params, e);
     throw e;
+  }
+}
+
+// ========================================================================
+// OS ERROS QUE A PLANILHA NAO VIU (03/12/2026)
+// O Registro anota o que a planilha recusa (executarERegistrar). Mas tem
+// erro que ela nunca fica sabendo: a internet que caiu, o pedido que
+// demorou demais, o aviso que o proprio app levanta, o defeito de tela.
+// Esses o celular anota aqui e manda pro Registro (acao erroApp).
+//
+// Sem internet nao ha como mandar na hora, entao a lista fica guardada no
+// celular (localStorage) e sai quando der: logo em seguida, quando a
+// internet volta ('online') ou na proxima vez que o app abre. Cada um vai
+// com a hora em que aconteceu.
+// ========================================================================
+const CHAVE_PENDENTES = 'insanos-erros-para-o-registro';
+// O bastante pra uma tarde sem internet; mais que isso fica so o mais novo.
+const MAXIMO_PENDENTES = 20;
+const ENVIO_TIMEOUT = 20000;
+
+// As paginas de fora do app (ficha, Mesa, Atualizar-cadastro) dizem o nome
+// delas; no app, a tela vem do state.
+let paginaAtual = '';
+export function definirPagina(nome) { paginaAtual = String(nome || ''); }
+function telaAtual() {
+  if (paginaAtual) return paginaAtual;
+  return [state.view, state.view === 'admin' ? state.adminTab : ''].filter(Boolean).join(' · ');
+}
+
+// "Android 14 · Chrome", "iPhone iOS 17 · Safari", "Windows · Edge".
+export function aparelhoCurto(ua) {
+  const t = String(ua || '');
+  const android = /Android (\d+)/.exec(t);
+  const ios = /(iPhone|iPad).*? OS (\d+)/.exec(t);
+  const sistema = android ? 'Android ' + android[1] : ios ? ios[1] + ' iOS ' + ios[2]
+    : /Windows/.test(t) ? 'Windows' : /Mac OS/.test(t) ? 'Mac' : /Linux/.test(t) ? 'Linux' : 'Outro';
+  const navegador = /SamsungBrowser/.test(t) ? 'Samsung' : /Edg\//.test(t) ? 'Edge' : /OPR\//.test(t) ? 'Opera'
+    : /Firefox|FxiOS/.test(t) ? 'Firefox' : /Chrome|CriOS/.test(t) ? 'Chrome' : /Safari/.test(t) ? 'Safari' : 'Outro';
+  return sistema + ' · ' + navegador;
+}
+
+function lerPendentes() {
+  try {
+    const l = JSON.parse(localStorage.getItem(CHAVE_PENDENTES) || '[]');
+    return Array.isArray(l) ? l : [];
+  } catch (e) { return []; }
+}
+function gravarPendentes(lista) {
+  try { localStorage.setItem(CHAVE_PENDENTES, JSON.stringify(lista.slice(-MAXIMO_PENDENTES))); } catch (e) { /* sem espaco: paciencia */ }
+}
+
+// "03/12 às 14:32", a hora do celular em que aconteceu.
+function quandoFoi(ms) {
+  const d = new Date(ms);
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)} às ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// tipo: 'conexao' (a planilha nao respondeu), 'app' (o proprio app achou o
+// problema) ou 'tela' (defeito de tela). `acao` e a da planilha que se
+// tentava, quando houver. O mesmo erro, na mesma tela, so soma "vezes".
+export function anotarErro(tipo, mensagem, acao) {
+  const msg = String(mensagem || '').trim().slice(0, 300);
+  if (!msg || acao === 'erroApp' || typeof localStorage === 'undefined') return;
+  const tela = telaAtual();
+  const lista = lerPendentes();
+  const igual = lista.find(x => x.tipo === tipo && x.mensagem === msg && x.acao === (acao || '') && x.tela === tela);
+  if (igual) igual.vezes = (Number(igual.vezes) || 1) + 1;
+  else {
+    lista.push({ tipo, mensagem: msg, acao: acao || '', tela, escopo: state.adminEscopo || '',
+      aparelho: aparelhoCurto(typeof navigator !== 'undefined' ? navigator.userAgent : ''), em: Date.now(), vezes: 1 });
+  }
+  gravarPendentes(lista);
+  enviarErrosPendentes();
+}
+
+// Um erro que uma tela pegou (o catch) e mostrou do jeito dela (03/12/2026).
+// Se veio da planilha, ela ja anotou; se foi a internet, o api() ja anotou;
+// se o app ja anotou, marcou jaAnotado. O que sobra e DEFEITO do app: algo
+// que devia funcionar e nao funcionou. `onde` diz o que se fazia, quando a
+// tela sozinha nao basta ("Foto da carteirinha").
+export function anotarErroPego(e, onde) {
+  if (e && (e.daPlanilha || e.jaAnotado)) return;
+  const msg = (e && e.message) || (e && e.type ? 'evento ' + e.type : String(e || 'erro sem mensagem'));
+  anotarErro('tela', onde ? onde + ': ' + msg : msg);
+  try { if (e && typeof e === 'object') e.jaAnotado = true; } catch (x) { /* objeto travado: paciencia */ }
+}
+
+async function mandarUm(e) {
+  const corpo = { action: 'erroApp', tipo: e.tipo, mensagem: e.mensagem, acao: e.acao, tela: e.tela, escopo: e.escopo,
+    aparelho: e.aparelho, quando: quandoFoi(e.em), atraso: Math.max(0, Math.round((Date.now() - e.em) / 60000)), vezes: e.vezes };
+  const parar = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = parar ? setTimeout(() => parar.abort(), ENVIO_TIMEOUT) : null;
+  try {
+    const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(corpo), signal: parar ? parar.signal : undefined });
+    const data = await r.json();
+    return !!(data && data.ok);
+  } catch (err) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Manda os guardados, um por vez, do mais antigo pro mais novo. Parou num
+// que nao foi? Para tudo e tenta de novo na proxima chance. Nunca avisa
+// nada na tela: e o bastidor do Registro, nao e coisa de quem esta usando.
+let enviandoPendentes = false;
+export async function enviarErrosPendentes() {
+  if (enviandoPendentes || typeof localStorage === 'undefined') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  enviandoPendentes = true;
+  try {
+    for (;;) {
+      const primeiro = lerPendentes()[0];
+      if (!primeiro) break;
+      if (!(await mandarUm(primeiro))) break;
+      gravarPendentes(lerPendentes().filter(x => !(x.em === primeiro.em && x.mensagem === primeiro.mensagem)));
+    }
+  } finally {
+    enviandoPendentes = false;
   }
 }

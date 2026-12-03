@@ -1,7 +1,7 @@
 // Calendario do mes e a tela Organizar (marcar/editar eventos).
 
 import { construirGradeCalendario, eventosCalendarioVisiveis, marcacoesVisiveisCalendario, membrosElegiveisCalendario, parseTextoOrganizarCalendario } from '../dominio/estatisticas.js';
-import { apiPost } from '../nucleo/api.js';
+import { anotarErroPego, apiPost } from '../nucleo/api.js';
 import { DIAS_SEMANA_LETRA, NOMES_MESES, TIPOS_EVENTO, corTipoEvento, emojiTipoEvento, escopoPorChave, escoposEmOrdemDeExibicao } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -440,6 +440,7 @@ export const acoes = {
       state.calendarioOrganizarTextoValor = '';
       state.calendarioOrganizarTextoErro = null;
     } catch (e) {
+      anotarErroPego(e);
       // Mantem o texto colado (senao a pessoa perde tudo e tem que colar de
       // novo) e mostra o erro na propria tela do Adicionar, nao so no aviso
       // do calendario - que so aparece depois de sair desta tela, e sem

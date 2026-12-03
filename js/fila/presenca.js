@@ -1,6 +1,6 @@
 // Gravacao otimista: a tela responde na hora e a gravacao corre agrupada por fora.
 
-import { api, apiBeacon } from '../nucleo/api.js';
+import { anotarErroPego, api, apiBeacon } from '../nucleo/api.js';
 import { getMemberStatus, state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
 
@@ -84,6 +84,7 @@ export async function gravarPendentes() {
         // membro mexeu de novo enquanto gravava, a nova versao fica.
         if (pendentes[chave] === p) delete pendentes[chave];
       } catch (e) {
+        anotarErroPego(e);
         falhou.push(chave);
       }
     }

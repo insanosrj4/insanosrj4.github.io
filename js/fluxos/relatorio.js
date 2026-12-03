@@ -2,7 +2,7 @@
 
 import { loadReportData } from '../dados/carregar.js';
 import { buildInsightReportText, buildReportText } from '../dominio/relatorio-texto.js';
-import { api } from '../nucleo/api.js';
+import { anotarErroPego, api } from '../nucleo/api.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
 import { copiarTexto } from '../nucleo/util.js';
@@ -39,6 +39,7 @@ export async function gerarRelatorio() {
     await api('relatorio');
     state.relatorioState = 'ok';
   } catch (e) {
+    anotarErroPego(e);
     state.relatorioState = 'erro';
     state.relatorioErro = e.message;
   }

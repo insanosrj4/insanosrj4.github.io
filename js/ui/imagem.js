@@ -7,6 +7,7 @@
 // e imagens carregando). Gerando antes e compartilhando no toque do botao
 // da previa, o compartilhamento funciona em todo celular.
 
+import { anotarErroPego } from '../nucleo/api.js';
 import { divisoesSemRegional, emojiTipoEvento, escoposEmOrdemDeExibicao, somaJustificadas } from '../nucleo/config.js';
 import { IMG_FUNDO, LOGO_SRC } from '../nucleo/imagens.js';
 import { diaDaSemana, formatDataBR, mostrarAviso } from '../nucleo/util.js';
@@ -1949,6 +1950,7 @@ export async function mostrarPreviaImagem(gerar, nomeArquivo) {
     const r = await gerar();
     canvases = Array.isArray(r) ? r : [r];
   } catch (e) {
+    anotarErroPego(e, 'Gerar imagem');
     return mostrarAviso('Não consegui montar a imagem. Tente de novo.');
   }
   const blobs = await Promise.all(canvases.map(c => new Promise(ok => c.toBlob(ok, 'image/png'))));

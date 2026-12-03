@@ -15,7 +15,8 @@
 //
 // O PIN fica so na memoria da pagina: o "Sair" e o recarregar pedem de novo.
 
-import { api } from './nucleo/api.js';
+import { anotarErroPego, api, definirPagina } from './nucleo/api.js';
+import { ligarErrosDeTela } from './fila/erros-de-tela.js';
 import { state } from './nucleo/estado.js';
 import { copiarSemAviso, imprimirTexto, mostrarAviso } from './nucleo/util.js';
 import { CAMPOS_FICHA, nomeDivisaoAdmissao, textoFichaAdmissao, valorLegivel } from './dominio/admissao.js';
@@ -53,6 +54,7 @@ async function contar() {
     m.contagem = r.contagem || {};
     m.contagemErro = false;
   } catch (e) {
+    anotarErroPego(e);
     m.contagemErro = true;
   }
   if (m.tela === 'cards') desenhar();
@@ -66,6 +68,7 @@ async function buscarFichas() {
     const r = await api('pretendentes', { divisao: m.escopo });
     m.dados = r.pretendentes || [];
   } catch (e) {
+    anotarErroPego(e);
     m.erro = e.message;
   }
   m.carregando = false;
@@ -80,7 +83,7 @@ async function buscarCadastro() {
     const r = await api('dados');
     m.roster = r.membros || [];
     if (m.confirmar) desenhar();
-  } catch (e) { /* sem o aviso de nome repetido */ }
+  } catch (e) { anotarErroPego(e); /* sem o aviso de nome repetido */ }
 }
 
 // ---------- o PIN ----------
@@ -106,6 +109,7 @@ async function entrar() {
     }
     m.pinErro = 'PIN incorreto.';
   } catch (e) {
+    anotarErroPego(e);
     m.pinErro = 'Não consegui verificar (' + e.message + '). Tente de novo.';
   }
   m.pinVerificando = false;
@@ -143,6 +147,7 @@ async function aprovar(id) {
     mostrarAviso(`✅ ${p.nomeColete} entrou na ${nomeDivisaoAdmissao(r.divisao || destino)}`);
     window.scrollTo(0, 0);
   } catch (e) {
+    anotarErroPego(e);
     // O balao do api() ja explica o erro (nucleo/falhas.js).
   }
   m.salvando = false;
@@ -160,6 +165,7 @@ async function desistiu(id) {
     mostrarAviso(`❌ Ficha de ${p.nomeColete || 'pretendente'} apagada`);
     window.scrollTo(0, 0);
   } catch (e) {
+    anotarErroPego(e);
     // O balao do api() ja explica o erro.
   }
   m.salvando = false;
@@ -238,5 +244,8 @@ raiz.addEventListener('click', (e) => {
   if (toque) toque(alvo);
 });
 
+// Erro aqui tambem vai pro Registro (03/12/2026), com o nome da pagina.
+definirPagina('Mesa');
+ligarErrosDeTela();
 desenhar();
 contar();

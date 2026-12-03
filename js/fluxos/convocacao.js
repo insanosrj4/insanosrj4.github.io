@@ -3,7 +3,7 @@
 import { loadInitial } from '../dados/carregar.js';
 import { eventosPossivelmenteDuplicados } from '../dominio/estatisticas.js';
 import { parseConvocacaoTexto, resolverParsedComRoster } from '../dominio/parser.js';
-import { apiPost } from '../nucleo/api.js';
+import { anotarErroPego, apiPost } from '../nucleo/api.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
 import { dataISOdeBR, scrollParaElemento, valorDoCampo } from '../nucleo/util.js';
@@ -191,6 +191,7 @@ export async function confirmarEventoParseado() {
     await loadInitial();
     state.relatorioColarStep = 'resultado';
   } catch (e) {
+    anotarErroPego(e);
     state.relatorioSalvarErro = e.message;
   }
   state.relatorioSalvando = false;

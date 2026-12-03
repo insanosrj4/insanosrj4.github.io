@@ -1,6 +1,6 @@
 // Carrega da planilha para o state e redesenha. Nao decide nada de tela.
 
-import { api, apiPost } from '../nucleo/api.js';
+import { anotarErroPego, api, apiPost } from '../nucleo/api.js';
 import { entraNasDoacoes, escoposEmOrdemDeExibicao, escoposNaOrdemOficial, temDoacoesECaixinha } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -15,6 +15,7 @@ export async function salvarOuAvisar(action, params, opcoes) {
   try {
     return await (opcoes && opcoes.post ? apiPost(action, params) : api(action, params));
   } catch (e) {
+    anotarErroPego(e);
     await loadInitial();
     return null;
   }
@@ -29,6 +30,7 @@ export async function loadInitial() {
     state.roster = r.membros || [];
     state.events = r.eventos || [];
   } catch (e) {
+    anotarErroPego(e);
     state.loadError = e.message;
   }
   state.loading = false;
@@ -48,6 +50,7 @@ export async function recarregarEventos() {
     state.roster = r.membros || [];
     state.events = r.eventos || [];
   } catch (e) {
+    anotarErroPego(e);
     state.eventosErro = e.message;
   }
   state.eventosAtualizando = false;
@@ -68,6 +71,7 @@ export async function carregarPlanejadoresDivisoes() {
       const r = await api('acoesSociais', { divisao: chave });
       return [chave, { agenda: r.agenda || [] }];
     } catch (e) {
+      anotarErroPego(e);
       return [chave, { erro: e.message }];
     }
   }));
@@ -86,6 +90,7 @@ export async function loadEventStatus(eventId) {
     state.currentStatus = r.presencas || {};
     state.statusLoaded = true;
   } catch (e) {
+    anotarErroPego(e);
     if (state.currentEventId !== eventId) return;
     state.statusError = e.message;
   }
@@ -105,6 +110,7 @@ export async function carregarRank() {
     const r = await api('rankPresenca', { janela: state.rankJanela });
     state.rankData = r.rank;
   } catch (e) {
+    anotarErroPego(e);
     state.rankError = e.message;
   }
   state.rankLoading = false;
@@ -133,6 +139,7 @@ export async function carregarRankInsights() {
     // membros de cada rodada aqui, so data+percentual.
     state.insightRodadasHistorico = hist.rodadas || [];
   } catch (e) {
+    anotarErroPego(e);
     state.insightRankError = e.message;
   }
   state.insightRankLoading = false;
@@ -156,6 +163,7 @@ export async function loadRelatorioIndividual(membroId) {
     if (state.relIndMembroId !== membroId) return;
     state.relIndDados = r;
   } catch (e) {
+    anotarErroPego(e);
     if (state.relIndMembroId !== membroId) return;
     state.relIndErro = e.message;
   }
@@ -174,6 +182,7 @@ export async function loadRelatoriosIndividuaisVarios(membroIds) {
     const r = await api('relatorioIndividualVarios', { membroIds: membroIds.join(',') });
     state.relIndVarios = r.relatorios || [];
   } catch (e) {
+    anotarErroPego(e);
     state.relIndVariosErro = e.message;
   }
   state.relIndVariosCarregando = false;
@@ -197,7 +206,7 @@ export async function carregarTextosChamada() {
   try {
     const r = await api('responsavel', { categoria: state.adminEscopo });
     state.textosChamada = r.textos || {};
-  } catch (e) { /* fica o padrao */ }
+  } catch (e) { anotarErroPego(e); /* fica o padrao */ }
 }
 
 export async function loadPresencasProximas(eventos) {
@@ -241,6 +250,7 @@ export async function loadEstatisticas() {
     if (state.adminEscopo !== escopo) return;
     state.estatisticas = r.membros || [];
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== escopo) return;
     state.estatisticasError = e.message;
   }
@@ -274,6 +284,7 @@ export async function carregarDoacoes() {
     state.doacoesDados = { eventos: eventosDeDoacao(r, escopo), nomes: r.nomes || {}, estoque: r.estoque || { itens: [], movimentos: [] } };
     state.doacoesDadosEscopo = escopo;
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== escopo) return;
     state.doacoesErro = e.message;
   }
@@ -298,6 +309,7 @@ export async function carregarDoacoesDoRelatorio() {
     if (state.adminEscopo !== escopo) return;
     state.relatorioDoacoes = { escopo, eventos: respostas.flatMap((r, i) => eventosDeDoacao(r, divisoes[i])) };
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== escopo) return;
     state.relatorioDoacoesErro = e.message;
   }
@@ -317,6 +329,7 @@ export async function carregarAniversarios() {
     if (state.adminEscopo !== escopo) return;
     state.aniversarios = r.aniversarios || [];
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== escopo) return;
     state.aniversarios = [];
     state.aniversariosEscopo = null;
@@ -338,6 +351,7 @@ export async function carregarAcoesSociais() {
     state.acoesSociaisDados = { ideias: r.ideias || [], agenda: r.agenda || [], textos: r.textos || [] };
     state.acoesSociaisDadosEscopo = escopo;
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== escopo) return;
     state.acoesSociaisErro = e.message;
   }
@@ -358,6 +372,7 @@ export async function carregarCaixinha() {
     state.caixinhaDados = { meses: r.meses || [], saldoInicial: r.saldoInicial || null, lancamentos: r.lancamentos || [] };
     state.caixinhaDadosEscopo = escopo;
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== escopo) return;
     state.caixinhaErro = e.message;
   }
@@ -378,6 +393,7 @@ export async function carregarMovimentos() {
     state.movimentosDados = r.movimentos || [];
     state.movimentosDadosEscopo = escopo;
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== escopo) return;
     state.movimentosErro = e.message;
   }
@@ -397,6 +413,7 @@ export async function carregarPretendentes() {
     if (state.adminEscopo !== escopo) return;
     state.pretendentesDados = r.pretendentes || [];
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== escopo) return;
     state.pretendentesErro = e.message;
   }
@@ -418,6 +435,7 @@ export async function carregarEstoqueAdm() {
     state.estoqueAdmForm = null;
     state.estoqueAdmMsg = null;
   } catch (e) {
+    anotarErroPego(e);
     if (state.adminEscopo !== 'regional') return;
     state.estoqueAdmErro = e.message;
   }
@@ -438,6 +456,7 @@ export async function carregarFuncoesEspeciais() {
     if (state.funcaoEspecial !== funcao) return;
     state.funcoesDados = { funcao, eventos: r.eventos || [], config: r.config || {} };
   } catch (e) {
+    anotarErroPego(e);
     if (state.funcaoEspecial !== funcao) return;
     state.funcoesErro = e.message;
   }
@@ -463,6 +482,7 @@ export async function loadInsightStats() {
     state.insightMarcacoes = {};
     stats.membros.forEach(m => { state.insightMarcacoes[m.id] = false; });
   } catch (e) {
+    anotarErroPego(e);
     state.insightStatsError = e.message;
   }
   state.insightStatsLoading = false;
