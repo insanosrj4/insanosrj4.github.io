@@ -470,6 +470,8 @@ export let state = {
   // O formulario do ➕ Registrar Acao Social (null = fechado) e o salvar.
   painelSocialForm: null,
   painelSocialSalvando: false,
+  // O evento do Painel com o "Excluir?" aberto (o segundo toque); null = nenhum.
+  painelSocialExcluir: null,
   planejadoresCarregando: false,
   eventosAtualizando: false,
   eventosErro: null,

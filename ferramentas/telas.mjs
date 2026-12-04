@@ -385,6 +385,44 @@ add('painel social / registrar (vazio)', { ...ps, events:[], painelSocialForm:ps
 add('painel social / registrar (barra, marcada, divisão inteira)', { ...ps, events:[], painelSocialForm:psForm({ categoria:'barra', nome:'Sopão', data:'20/11/2026' }) }, T.renderAdmin);
 add('painel social / registrar (já aconteceu, com erro)', { ...ps, events:[], painelSocialForm:psForm({ categoria:'regional', situacao:'realizada', erro:'A data precisa estar completa (dd/mm/aaaa).' }) }, T.renderAdmin);
 add('painel social / registrar (salvando)', { ...ps, events:[], painelSocialSalvando:true, painelSocialForm:psForm({ categoria:'oeste' }) }, T.renderAdmin);
+// ✏️ Editar e 🗑️ Excluir (04/12/2026): so no que nasceu no Painel.
+const evDoPainel = evSocial('oeste', 1, 'ativo', { id:'ps-painel', nome:'Sopão do Painel', outros:'Arrecadar', memberIds:['s3'],
+  chamada:{ foraDoRank:true, destino:'Sede', pes:[] } });
+add('painel social / ação do painel com Editar e Excluir', { ...ps, roster:rosterSociais, events:[evDoPainel, evSocial('barra', 1, 'ativo'), evReuniao] }, (app) => {
+  T.renderAdmin(app);
+  const html = [...elementos.values()].map(el => el.innerHTML || '').join('');
+  const n = (html.match(/data-action="painel-social-editar"/g) || []).length;
+  if (n !== 2) throw new Error('esperava Editar na ação do Painel e na reunião (só), veio ' + n);
+  if (html.includes('data-id="ps-barra1"') && /painel-social-editar" data-id="ps-barra1"/.test(html)) throw new Error('ação da divisão ganhou Editar');
+});
+add('painel social / excluir pedindo confirmação', { ...ps, roster:rosterSociais, events:[evDoPainel], painelSocialExcluir:'ps-painel' }, (app) => {
+  T.renderAdmin(app);
+  const html = [...elementos.values()].map(el => el.innerHTML || '').join('');
+  if (!html.includes('data-action="painel-social-excluir"')) throw new Error('faltou o Sim, excluir');
+});
+add('painel social / editar ação do painel', { ...ps, roster:rosterSociais, events:[evDoPainel],
+  painelSocialForm:psForm({ editando:'ps-painel', categoria:'oeste', nome:'Sopão do Painel', data:'20/12/2026', situacao:'realizada' }) }, (app) => {
+  T.renderAdmin(app);
+  const html = [...elementos.values()].map(el => el.innerHTML || '').join('');
+  if (html.includes('data-action="painel-social-form-divisao"')) throw new Error('a divisão não pode mudar no Editar');
+  if (html.includes('data-action="painel-social-form-oque"')) throw new Error('o tipo não pode mudar no Editar');
+  if (!html.includes('Continuam os 1 convocados')) throw new Error('faltou o aviso dos convocados');
+});
+add('painel social / editar reunião', { ...ps, roster:rosterSociais, events:[evComAta],
+  painelSocialForm:psForm({ editando:'ps-reuniao', oQue:'reuniao', categoria:'regional', nome:'Reunião dos Sociais', convocados:['s0','s1'], data:'20/12/2026' }) }, T.renderAdmin);
+// O Salvar do Editar: a reuniao mantem a ATA e muda os convocados; a Acao
+// Social mantem a divisao e os convocados, e "Ja aconteceu" encerra.
+add('painel social / salvar edição mantém o que não muda', { ...ps }, async (app) => {
+  const { eventoDoFormulario } = await import(url('telas/admin-painel-social.js'));
+  const r = eventoDoFormulario({ oQue:'reuniao', nome:'Reunião X', detalhes:'pauta', data:'12/12/2026', horario:'19:00', local:'Online', convocados:['s0'] },
+    'ps-reuniao', evComAta).evento;
+  if (r.chamada.ata !== evComAta.chamada.ata || !r.chamada.reuniaoSociais || !r.chamada.foraDoRank || r.chamada.destino !== 'Online') throw new Error('reunião perdeu marca ou ATA');
+  if (r.memberIds.join() !== 's0' || r.data !== '2026-12-12' || r.categoria !== 'regional') throw new Error('reunião: convocados/data errados');
+  const a = eventoDoFormulario({ oQue:'acao', categoria:'barra', nome:'Sopão 2', detalhes:'d', data:'11/12/2026', horario:'', local:'Praça', situacao:'realizada', convocar:'registro' },
+    'ps-painel', evDoPainel).evento;
+  if (a.categoria !== 'oeste' || a.memberIds.join() !== 's3' || a.status !== 'encerrado' || !a.chamada.foraDoRank) throw new Error('ação: divisão/convocados/status errados');
+  app.innerHTML = 'ok '.repeat(30);
+});
 add('painel social / dentro de uma divisão (não existe)', { ...ps, adminEscopo:'barra', events:[] }, T.renderAdmin);
 add('organizador / área ADM (oeste)', { isAdmin:true, adminEscopo:'oeste', organizadorArea:'adm' }, T.renderMenuOrganizador);
 // O card Pretendentes (fichas de admissao, 14/11/2026).
@@ -1212,7 +1250,7 @@ for (const c of casos) {
   elementos.clear();
   elementos.set('app', app);
   try {
-    c.fn(app);
+    await c.fn(app);
     let total = 0;
     for (const el of elementos.values()) total += (el.innerHTML || '').length;
     if (HTML) {

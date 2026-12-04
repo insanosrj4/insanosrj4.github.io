@@ -1374,6 +1374,23 @@ mês**. Só no Regional, e o primeiro card da área. Tela em
   convocado (a divisão inteira, só os ativos, ou ninguém = só registro).
   **"🏁 Já aconteceu" cria encerrado e sempre sem convocados** — encerrar
   com gente convocada viraria falta (Infracional) de todo mundo.
+- **✏️ Editar e 🗑️ Excluir** (04/12/2026): nas listas "Ações sociais de
+  <mês>" e "Reuniões dos sociais de <mês>" do Painel, só nos eventos que
+  nasceram no ➕ Registrar (`ehDoPainel` em `dominio/painel-social.js`: a
+  marca `foraDoRank` + tipo Ação Social ou reunião dos sociais). A Ação
+  Social criada pela própria divisão não ganha os botões: conta no rank e
+  se corrige no Eventos dela.
+  - **Editar** reabre o mesmo formulário preenchido (`formDoEvento`,
+    `state.painelSocialForm.editando`). Não muda a divisão nem o "o que vai
+    ser" (registrou errado = exclui e registra de novo). Na Ação Social os
+    convocados ficam como estão; "🏁 Já aconteceu" encerra o evento e
+    "📅 Marcada" reabre (o `Code.gs` converte/desfaz o Infracional, como no
+    Encerrar do Eventos). Na reunião, dá pra marcar/desmarcar convocados. A
+    chamada antiga é mantida (ATA, P.E.), só o local muda
+    (`eventoDoFormulario(f, id, antigo)`).
+  - **Excluir** pede o segundo toque (`state.painelSocialExcluir`) e usa o
+    `eventoRemover` de sempre: some o evento, as respostas e a ATA.
+  - Sem `Code.gs` novo.
 - **➕ Registrar evento** (13/11/2026): o botão acima mudou de nome e
   passou a perguntar **o que vai ser**: 🤝 Ação Social (como acima) ou
   📊 **Reunião dos sociais**. A reunião é sempre do Regional, tipo Reunião,
@@ -1853,7 +1870,7 @@ a cada mudança:
 | `servidor.py` | serve o app local com o cache desligado |
 | `estrutura.py` | 7 verificações: imports circulares, hierarquia de camadas, sintaxe, nome sem import, import sobrando, ações sem tratador |
 | `regras.mjs` | as regras do clube que, se quebrarem, saem erradas numa convocação sem ninguém perceber |
-| `telas.mjs` | desenha as 413 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
+| `telas.mjs` | desenha as 418 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
 | `planilha.mjs` | roda o `Code.gs` de verdade contra uma planilha de mentira: encerramento automático, PIN, relatório individual, responsável, textos, chamada do evento, doações, caixinha e entrada/saída |
 
 O `--html` do `telas.mjs` é a rede de proteção mais útil: captura o HTML de
@@ -2000,7 +2017,7 @@ ferramentas, acima):
 
     py ferramentas/estrutura.py     # imports, camadas, sintaxe, ações
     node ferramentas/regras.mjs     # ordem hierárquica e formato da convocação
-    node ferramentas/telas.mjs      # desenha as 413 telas e abas
+    node ferramentas/telas.mjs      # desenha as 418 telas e abas
     node ferramentas/planilha.mjs   # o encerramento automático, no Code.gs
 
 Eles dizem que o app **não quebrou**, não que está bonito: não cobrem

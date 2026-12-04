@@ -259,6 +259,7 @@ export async function abrirAbaOrganizador(aba) {
     state.painelSocialMes = null;
     state.relatorioSocialInicio = null;
     state.painelSocialForm = null;
+    state.painelSocialExcluir = null;
   }
   render();
   if (aba === 'encerrados') await loadReportData();

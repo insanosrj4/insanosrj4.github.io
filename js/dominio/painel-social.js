@@ -51,6 +51,14 @@ export function ehReuniaoDosSociais(ev) {
   return !!ev && ev.tipo === TIPO_REUNIAO && !!ev.chamada && ev.chamada.reuniaoSociais === true;
 }
 
+// Criado pelo ➕ Registrar do Painel (04/12/2026): so esses o Painel edita e
+// exclui. A marca e o foraDoRank, que todo evento do Painel leva desde
+// 13/11/2026; a Acao Social que a propria divisao cria nao tem a marca e
+// continua sendo corrigida so no Eventos dela (ela conta no rank).
+export function ehDoPainel(ev) {
+  return !!ev && !!ev.chamada && ev.chamada.foraDoRank === true && (ev.tipo === TIPO_SOCIAL || ehReuniaoDosSociais(ev));
+}
+
 export function reunioesSociaisDoMes(eventos, mes) {
   return (eventos || [])
     .filter(ev => ehReuniaoDosSociais(ev) && typeof ev.data === 'string' && ev.data.slice(0, 7) === mes)
