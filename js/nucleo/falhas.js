@@ -18,7 +18,6 @@ const O_QUE = {
   membroRemover: 'remover o integrante',
   criarEventoDeTexto: 'salvar a convocação',
   criarEventosDeCalendario: 'criar os eventos do calendário',
-  relatorio: 'gerar o relatório na planilha',
   insightSalvar: 'salvar a rodada de Insight',
   insightRodadaAjustar: 'corrigir a rodada de Insight',
   insightRodadaRemover: 'apagar a rodada de Insight',

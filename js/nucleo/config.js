@@ -49,14 +49,6 @@ export function escoposNaOrdemOficial() {
   return naOrdem.concat(ESCOPOS.filter(e => !ORDEM_OFICIAL.includes(e.chave)));
 }
 
-// So Regional e Barra na tela de Relatorios (decisao do clube) - Modo
-// organizador e a tela inicial continuam com as 7 divisoes normalmente
-// (escoposEmOrdemDeExibicao). Nada e apagado no backend/planilha, e so
-// filtro de exibicao aqui.
-export function escoposAtivos() {
-  return escoposEmOrdemDeExibicao().filter(e => e.chave === 'regional' || e.chave === 'barra');
-}
-
 // Doacoes e Caixinha, no menu do organizador: liberadas so nas divisoes
 // desta lista. Comecam pela Barra, a unica em uso; replicar pra outra e
 // acrescentar a chave dela aqui, e mais nada - telas, planilha e PIN ja
@@ -69,7 +61,7 @@ export function escoposAtivos() {
 //
 // Desde 14/11/2026 nas 7 (pedido do clube): Oeste, Recreio, Curicica,
 // Taquara e Gardenia ganharam as Doacoes e a Caixinha da Barra. Os
-// Relatorios continuam so na Barra e no Regional (escoposAtivos, acima).
+// Relatorios vieram depois, em 04/12/2026: tambem nas 7.
 const DIVISOES_COM_DOACOES_E_CAIXINHA = ['barra', 'regional', 'oeste', 'recreio', 'curicica', 'taquara', 'gardenia'];
 export function temDoacoesECaixinha(chave) { return DIVISOES_COM_DOACOES_E_CAIXINHA.includes(chave); }
 

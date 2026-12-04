@@ -7,7 +7,7 @@
 
 import { eventosDoEscopo, membrosElegiveisEvento } from '../dominio/estatisticas.js';
 import { computeCounts, getReportGroups } from '../dominio/status.js';
-import { STATUS, STATUS_JUSTIFICADOS, corTipoEvento, emojiTipoEvento, escopoPorChave, escoposAtivos, escoposNaOrdemOficial, somaJustificadas } from '../nucleo/config.js';
+import { STATUS, STATUS_JUSTIFICADOS, corTipoEvento, emojiTipoEvento, escopoPorChave, escoposNaOrdemOficial, somaJustificadas } from '../nucleo/config.js';
 import { soAtivos } from '../dominio/movimentos.js';
 import { genId, state } from '../nucleo/estado.js';
 import { TIPO_HOME_IMAGEM } from '../nucleo/imagens.js';
@@ -18,7 +18,7 @@ import { caixa, guardarDigitado, quadro, quadroRoteiro, quadroTipo } from '../ui
 import { renderDonutChart, segmentosDonutStatus } from '../ui/graficos.js';
 import { salvarOuAvisar } from '../dados/carregar.js';
 import { paramsDeEvento } from '../fila/presenca.js';
-import { copyReportToClipboard, exportarRelatorioPdfAdmin, gerarRelatorio } from '../fluxos/relatorio.js';
+import { copyReportToClipboard, exportarRelatorioPdfAdmin } from '../fluxos/relatorio.js';
 import { render } from '../nucleo/render.js';
 import { anotarErroPego, api } from '../nucleo/api.js';
 import { imagemResultadoEvento, mostrarPreviaImagem } from '../ui/imagem.js';
@@ -81,30 +81,19 @@ export function renderAdminEventos() {
   if (state.newEventSelected !== null) {
     return renderEventForm();
   }
-  const rel = state.relatorioState;
   // So os abertos: o encerrado mora na aba Encerrados, com o Editar e o
   // Reabrir dele (antes ficava nas duas, e a lista de ativos so crescia).
   // Do mais proximo pro mais distante; sem data vai pro fim.
   const eventos = eventosDoEscopo().filter(ev => ev.status !== 'encerrado')
     .sort((a, b) => (a.data || '9999-99-99').localeCompare(b.data || '9999-99-99'));
-  // A planilha inteira (aba Relatorio) cobre todas as divisoes juntas, entao
-  // so faz sentido regenerar ela de dentro do Regional - quem enxerga o
-  // quadro geral. Cada divisao usa o "Copiar relatorio" (por evento, na aba
-  // Relatorio do organizador), que continua disponivel pra todo mundo.
-  const podeGerarPlanilha = state.adminEscopo === 'regional';
+  // O "Gerar relatorio na planilha" saiu em 04/12/2026: a planilha e so o
+  // banco de dados do app, e ninguem mais abre as abas de relatorio.
   // Com o relatorio de um evento aberto, o PDF (impressao do navegador) sai
   // so com ele: todo o resto da aba fica fora do papel.
   const parcialAberto = eventos.some(ev => ev.status !== 'encerrado' && ev.id === state.expandedReportEventId);
   return `
     <div class="pc-colunas ${parcialAberto ? 'no-print' : ''}"><div>
     <button class="btn block" data-action="start-new-event" style="margin-bottom: 10px;">+ Criar evento</button>
-    ${podeGerarPlanilha ? `
-      <button class="btn secondary block on-photo" data-action="gerar-relatorio" style="margin-bottom: 6px;" ${rel === 'gerando' ? 'disabled' : ''}>
-        ${rel === 'gerando' ? 'Gerando na planilha…' : '📊 Gerar relatório na planilha'}
-      </button>
-      ${rel === 'ok' ? '<div class="alert ok" style="margin-bottom:16px;"><div class="alert-msg">✅ Relatório atualizado na aba <b>Relatorio</b> da planilha.</div></div>' : ''}
-      ${rel === 'erro' ? `<div class="alert" style="margin-bottom:16px;"><div class="alert-title">Não consegui gerar</div><div class="alert-msg">${escapeHtml(state.relatorioErro || '')}.</div></div>` : ''}
-    ` : ''}
     </div><div>
     ${renderExportarPdfAdmin()}
     </div></div>
@@ -385,17 +374,15 @@ function fecharFormulario() {
 // So aparecem em evento que nasceu de convocacao colada - evento criado na
 // mao nao tem textoOriginal.
 //
-// "Ver texto original" e so leitura e vale pra qualquer divisao. Ja
-// "Corrigir" joga a pessoa na tela de Relatorios (aba Enviar), que segue
-// restrita a Regional e Barra - entao ele so aparece onde essa tela existe,
-// senao o botao levaria a um lugar que aquela divisao nao acessa.
+// "Ver texto original" e so leitura. "Corrigir" joga a pessoa na tela de
+// Relatorios (aba Enviar), que desde 04/12/2026 existe nas 7 divisoes (ate
+// ali so no Regional e na Barra, e o botao so aparecia nelas).
 function blocoConvocacaoOriginal(ev) {
   if (!ev.textoOriginal) return '';
   const aberto = state.relatorioTextoOriginalExpandido.has(ev.id);
-  const podeCorrigir = escoposAtivos().some(e => e.chave === state.adminEscopo);
   return `
     <div style="margin-top:10px; display:flex; gap:14px; flex-wrap:wrap;">
-      ${podeCorrigir ? `<div class="btn ghost" style="padding:2px 0; font-size:12px;" data-action="corrigir-convocacao" data-id="${ev.id}">✏️ Corrigir</div>` : ''}
+      <div class="btn ghost" style="padding:2px 0; font-size:12px;" data-action="corrigir-convocacao" data-id="${ev.id}">✏️ Corrigir</div>
       <div class="btn ghost" style="padding:2px 0; font-size:12px;" data-action="toggle-texto-original" data-id="${ev.id}">${aberto ? '📄 Esconder texto original' : '📄 Ver texto original'}</div>
     </div>
     ${aberto ? `<pre class="texto-original-pre" data-action="ignore-click">${escapeHtml(ev.textoOriginal)}</pre>` : ''}
@@ -532,9 +519,6 @@ export const acoes = {
     if (!ev || !state.reportData[ev.id]) return;
     const nome = (ev.status === 'encerrado' ? 'resultado-' : 'parcial-') + String(ev.nome).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
     return mostrarPreviaImagem(() => imagemResultadoEvento(ev, computeCounts(ev)), nome);
-  },
-  'gerar-relatorio': async (id, target, action, e) => {
-    return gerarRelatorio();
   },
 
   'exportar-relatorio-pdf-admin': async (id, target, action, e) => {

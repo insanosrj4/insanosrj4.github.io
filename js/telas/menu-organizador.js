@@ -14,7 +14,7 @@ import { alertasHonrarias, textoPrazoHonraria } from '../dominio/honrarias.js';
 import { carregarAniversarios, carregarTextosChamada, loadPresencasProximas } from '../dados/carregar.js';
 import { aniversariosProximos } from '../dominio/carteirinha.js';
 import { obrigatoriasParaAvisar, textoPrazoObrigatoria } from '../dominio/painel-social.js';
-import { escopoPorChave, escoposAtivos, temDoacoesECaixinha } from '../nucleo/config.js';
+import { escopoPorChave, temDoacoesECaixinha } from '../nucleo/config.js';
 import { TIPOS_OBRIGATORIOS, obrigatoriedadesDoMes, rotuloTipo, textoCobrancaObrigatoriedades, textoDiasRestantes, textoEventoMarcado, textoFaltam } from '../dominio/obrigatoriedades.js';
 import { copiarTexto, diaDaSemana, formatDataBR, hojeISO, quando } from '../nucleo/util.js';
 import { state } from '../nucleo/estado.js';
@@ -63,11 +63,10 @@ const SECOES = [
   // As fichas de admissao (14/11/2026): nas 7, cada uma com o link dela.
   { area: 'adm', aba: 'pretendentes', nome: 'Pretendentes', desc: 'Fichas de admissão de quem quer entrar no clube', icone: '📝', cor: '#D4A24C' },
   { area: 'adm', aba: 'movimentos', nome: 'Entrada/Saída', desc: 'Quem entrou, quem está afastado e quem saiu', icone: '🔄', cor: '#8FA3B8' },
-  // Os Relatorios seguem so no Regional e na Barra - decisao do clube, que
-  // mora em escoposAtivos() para nao ficar repetida aqui. Como a divisao e
-  // o PIN ja vieram do organizador, nao ha PIN de novo.
-  { area: 'operacional', acao: 'abrir-relatorios-organizador', nome: 'Relatórios', desc: 'Resumo, colar convocação e painéis por tipo', icone: '📋', cor: '#5FA0C4',
-    visivel: () => escoposAtivos().some(e => e.chave === state.adminEscopo) },
+  // Os Relatorios, nas 7 desde 04/12/2026 (ate ali so no Regional e na
+  // Barra, a divisao de testes). Como a divisao e o PIN ja vieram do
+  // organizador, nao ha PIN de novo.
+  { area: 'operacional', acao: 'abrir-relatorios-organizador', nome: 'Relatórios', desc: 'Resumo, colar convocação e painéis por tipo', icone: '📋', cor: '#5FA0C4' },
 ];
 
 const AREAS = [

@@ -1,8 +1,7 @@
-// Acoes de relatorio: gerar na planilha, exportar PDF, copiar texto.
+// Acoes de relatorio: exportar PDF, copiar texto.
 
 import { loadReportData } from '../dados/carregar.js';
 import { buildInsightReportText, buildReportText } from '../dominio/relatorio-texto.js';
-import { anotarErroPego, api } from '../nucleo/api.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
 import { copiarTexto } from '../nucleo/util.js';
@@ -27,28 +26,6 @@ export async function exportarRelatorioPdfAdmin() {
   state.exportandoPdfAdmin = false;
   render();
   window.print();
-}
-
-// Regera a aba Relatorio da planilha. Fica fora do caminho da confirmacao de
-// propósito: gerar junto com cada marcacao dobrava o tempo que o membro espera.
-export async function gerarRelatorio() {
-  state.relatorioState = 'gerando';
-  state.relatorioErro = null;
-  render();
-  try {
-    await api('relatorio');
-    state.relatorioState = 'ok';
-  } catch (e) {
-    anotarErroPego(e);
-    state.relatorioState = 'erro';
-    state.relatorioErro = e.message;
-  }
-  render();
-  if (state.relatorioState === 'ok') {
-    setTimeout(() => {
-      if (state.relatorioState === 'ok') { state.relatorioState = 'idle'; render(); }
-    }, 4000);
-  }
 }
 
 export async function copyReportToClipboard(ev) {

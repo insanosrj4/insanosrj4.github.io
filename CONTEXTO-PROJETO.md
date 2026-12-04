@@ -27,7 +27,7 @@ Três modos de entrada, todos no mesmo link:
 - HTML + CSS + JavaScript puro, em **módulos ES nativos**. Sem framework,
   sem build step, sem dependências além das fontes do Google.
 - `index.html` é só o esqueleto; o visual em `css/estilo.css`; o código em
-  `js/`, repartido em 76 módulos.
+  `js/`, repartido em 79 módulos.
 - Hospedado no GitHub Pages (estático). Todo `git push` atualiza o site.
 - Backend: planilha do Google Sheets via Apps Script publicado como Web App.
   A URL fica em `API_URL`, em `js/nucleo/api.js`.
@@ -176,7 +176,11 @@ sem controlar o servidor.
 
 ## Onde os dados ficam, na planilha
 
-**Dados de verdade** — uma linha por registro, legíveis e editáveis à mão:
+**A planilha é só o banco de dados do app** (decisão do Social Regional,
+04/12/2026): todo o clube usa só o app, e ninguém mais abre a planilha pra
+ler. Uma linha por registro, e cada aba **nasce sozinha**, com o cabeçalho,
+no primeiro uso (`aba()`, no `Code.gs`) — uma planilha vazia vira um banco
+pronto. Dá pra abrir e consertar um dado à mão, se preciso.
 
 | Aba | O que guarda |
 |---|---|
@@ -191,7 +195,7 @@ sem controlar o servidor.
 | `Movimentacoes` | o livro de Entrada/Saída: uma linha por entrada, afastamento, retorno, desligamento ou ponta de transferência (com o `De/Para`). Nada é apagado |
 | `Doacoes` | uma linha por evento × integrante que levou alimento, com os kg; sem linha = não levou |
 | `EstoqueDoacoesItens` | os itens do estoque das doações de cada divisão, com a medida (un, par ou kg); o dos alimentos dos eventos não precisa de linha |
-| `EstoqueDoacoesMov` | o livro do estoque das doações: uma linha por entrada (avulsa ou dos eventos), saída (com o destino) ou correção automática; corrigir é anular. Nada é apagado. A aba antiga `EstoqueDoacoes` fica só como backup |
+| `EstoqueDoacoesMov` | o livro do estoque das doações: uma linha por entrada (avulsa ou dos eventos), saída (com o destino) ou correção automática; corrigir é anular. Nada é apagado |
 | `EstoqueADMItens` | cadastro dos materiais administrativos do Regional; uma linha por material |
 | `EstoqueADMMovimentacoes` | livro permanente de entradas, saídas e anulações do Estoque ADM; o saldo é calculado a partir dele |
 | `Caixinha` | uma linha por divisão × mês × integrante que devia pagar, com Sim/Não e o **valor** pago |
@@ -200,13 +204,19 @@ sem controlar o servidor.
 | `FuncoesPresencas` | uma linha por evento de função × integrante, com o retrato de nome, grau e divisão, o status e se a falta veio do encerramento |
 | `FuncoesConfig` | os ajustes das Funções especiais, uma linha por chave; hoje só o `caveira01` (o titular que abre o Relatório Caveiras) |
 
-**Abas geradas do zero** a cada "Gerar relatório na planilha" (botão que só
-aparece dentro do organizador Regional). Editar nelas não tem efeito:
-`Relatorio`, `Regional RJ4`, `Insight RJ4`, `Calendário` e uma aba por
-divisão.
+Mais as abas `MembrosFicha`, `Pretendentes`, `DoacoesExternas`,
+`AcoesSociais*` e `Registro`, descritas nas seções delas.
 
-`KV` é o formato antigo (uma linha `[chave, valor-json]`), mantido apenas
-como backup da migração inicial. **Nada lê dela hoje.**
+**O que saiu em 04/12/2026** (código `2026-12-04-planilha-banco`): o botão
+"📊 Gerar relatório na planilha" (Eventos do Regional) e o "Gerar relatorio
+agora" do menu da planilha, com as abas que eles montavam do zero
+(`Relatorio`, `Regional RJ4`, `Insight RJ4`, `Calendário` e uma por
+divisão); a migração da aba `KV` (o formato do começo do app), que ainda
+era conferida a cada leitura; e os utilitários de uma vez só (converter
+eventos antigos, dados de mentira). Nada disso era lido pelo app. Essas
+abas, a `KV` e a `EstoqueDoacoes` antiga (o estoque de antes do livro)
+**continuam na planilha da RJ4** até alguém apagar à mão: o código não
+apaga aba nenhuma, e nada lê delas.
 
 ## PIN
 
@@ -224,9 +234,8 @@ mão (fora dos botões do app), quem tem o PIN da Barra não lê nem grava
 nada do Oeste ou do Regional. Doações, caixinha, estoque e Entrada/Saída
 fazem isso desde que nasceram (`podeNaDivisao`); membros, eventos
 (inclusive convocação colada e Calendário), o responsável da chamada,
-o Insight e o "Gerar relatório na planilha" ganharam a mesma guarda em
-19/10/2026 (`guardaDaDivisao`, no `Code.gs`). Insight e o relatório da
-planilha são só do Regional. O bloco "isolamento" do
+e o Insight ganharam a mesma guarda em 19/10/2026 (`guardaDaDivisao`, no
+`Code.gs`). O Insight é só do Regional. O bloco "isolamento" do
 `ferramentas/planilha.mjs` tenta cada ação da Barra contra o Oeste e o
 Regional.
 
@@ -764,8 +773,10 @@ uma divisão é tirar a chave dela dali, e mais nada: telas, planilha e PIN
 funcionam para qualquer uma. As cinco que entraram em 14/11/2026 (Oeste,
 Recreio, Curicica, Taquara e Gardênia) contam nas Doações só os eventos
 **desse dia em diante** (`DOACOES_DESDE`), pelo mesmo motivo do Regional: os
-de antes nunca foram marcados. Os **Relatórios** continuam só na Barra e no
-Regional (`escoposAtivos`).
+de antes nunca foram marcados. Os **Relatórios** vieram depois, em
+04/12/2026 (pedido do Social Regional: a Barra era a divisão de testes, e
+tudo que ela tem vai pra todas): o card 📋 Relatórios e o ✏️ Corrigir da
+convocação colada existem nas 7. A trava `escoposAtivos` saiu.
 
 **No Regional as duas têm jeito próprio** (decisão do clube, 19/10/2026):
 
@@ -880,8 +891,8 @@ da quantidade de hoje, sem histórico; o clube começou o livro do zero).
   saídas detalhadas. Nenhum nome de integrante. A 🖼️ imagem do estoque
   (o saldo de hoje de cada item) continua.
 - Na planilha: `EstoqueDoacoesItens` (os itens, com a medida) e
-  `EstoqueDoacoesMov` (o livro). A aba antiga `EstoqueDoacoes` fica só
-  como backup; nada a lê.
+  `EstoqueDoacoesMov` (o livro). A aba antiga `EstoqueDoacoes` pode ser
+  apagada: nada a lê.
 - O Remover de integrante apaga as doações dele, mas não mexe no livro:
   é cadastro feito errado, que não deveria ter doação.
 
@@ -1389,6 +1400,17 @@ mês**. Só no Regional, e o primeiro card da área. Tela em
     "📊 Reuniões dos sociais", fora do total de realizadas e marcadas. Ela
     também aparece no calendário geral e no Eventos do Regional como
     qualquer evento.
+  - **📝 ATA da reunião** (18/11/2026, pedido do Social Regional): uma
+    caixa de texto livre na tela da reunião (só na Reunião dos sociais,
+    `ehReuniaoDosSociais`; `renderAta` em `telas/evento.js`). Fica no JSON
+    da chamada do evento, em `chamada.ata`, sem coluna nova e sem Code.gs
+    novo. Editar o evento ou a chamada preserva a ATA (`convocacao.js`).
+    **Todos os convocados leem** (decisão do Social Regional), na tela do
+    evento, e só quando ela tem texto. **Só o Regional, no Modo
+    organizador, escreve** (`podeEscreverAta`): 💾 Salvar ATA (troca só a
+    ATA e mantém o resto da chamada) e 📋 WhatsApp, que copia com o nome,
+    a data e o horário no topo (`ataParaWhatsApp`). Digitar não redesenha
+    a tela (`atualizarCampoAta`, rascunho em `state.ataRascunho`).
 - **Tudo que nasce no Painel fica fora das estatísticas do app** (decisão
   do Social Regional, 13/11/2026; a métrica dos sociais ele faz por fora):
   a Ação Social criada pelo ➕ também leva `foraDoRank: true` na chamada.
@@ -1656,8 +1678,9 @@ convocação lida errada sem apagar e refazer o evento) e **ver o texto
 original**. Os dois ficam na aba **Encerrados do organizador**, não nos
 Relatórios — a aba Eventos de lá mostrava quase a mesma lista e saiu, mas os
 dois botões só existiam nela, então vieram junto antes da remoção.
-"Corrigir" só aparece nas divisões que acessam Relatórios, porque é para lá
-que ele leva; "ver o texto original" é só leitura e vale em qualquer uma.
+"Corrigir" leva aos Relatórios, que desde 04/12/2026 existem nas 7
+divisões (até ali o botão só aparecia no Regional e na Barra); "ver o texto
+original" é só leitura.
 
 **Escrever**: o botão **📋 Criar chamada**, no card de cada evento da aba
 Eventos, monta o texto da chamada para colar no grupo —
@@ -1800,7 +1823,7 @@ a cada mudança:
 | `servidor.py` | serve o app local com o cache desligado |
 | `estrutura.py` | 7 verificações: imports circulares, hierarquia de camadas, sintaxe, nome sem import, import sobrando, ações sem tratador |
 | `regras.mjs` | as regras do clube que, se quebrarem, saem erradas numa convocação sem ninguém perceber |
-| `telas.mjs` | desenha as 394 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
+| `telas.mjs` | desenha as 413 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
 | `planilha.mjs` | roda o `Code.gs` de verdade contra uma planilha de mentira: encerramento automático, PIN, relatório individual, responsável, textos, chamada do evento, doações, caixinha e entrada/saída |
 
 O `--html` do `telas.mjs` é a rede de proteção mais útil: captura o HTML de
@@ -1947,7 +1970,7 @@ ferramentas, acima):
 
     py ferramentas/estrutura.py     # imports, camadas, sintaxe, ações
     node ferramentas/regras.mjs     # ordem hierárquica e formato da convocação
-    node ferramentas/telas.mjs      # desenha as 394 telas e abas
+    node ferramentas/telas.mjs      # desenha as 413 telas e abas
     node ferramentas/planilha.mjs   # o encerramento automático, no Code.gs
 
 Eles dizem que o app **não quebrou**, não que está bonito: não cobrem

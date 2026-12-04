@@ -1434,10 +1434,9 @@ log('=== isolamento: cada divisão só mexe no que é dela ===');
   confere('a Barra cadastra na Barra', [ok('membroSalvar', { ...barra, id: 'n2', nome: 'Novo', divisao: 'Barra - RJ4' }), nomeDe('n2')], [true, 'Novo']);
   confere('remover quem não existe avisa', ok('membroRemover', { ...barra, id: 'nao-existe' }), false);
 
-  // Insight e o relatorio da planilha: so o Regional.
+  // Insight: so o Regional.
   confere('a Barra NÃO registra rodada de Insight', ok('insightSalvar', { ...barra, marcacoes: '{}' }), false);
   confere('a Barra NÃO tira ninguém do Insight', ok('insightMembroRemover', { ...barra, id: 'o9' }), false);
-  confere('a Barra NÃO gera o relatório da planilha', ok('relatorio', barra), false);
   confere('o Regional registra rodada de Insight', ok('insightSalvar', { ...regional, marcacoes: JSON.stringify({ m1: true }) }), true);
 
   // Responsavel (tem telefone).

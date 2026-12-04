@@ -93,27 +93,12 @@ gatilho falhar. O que cada passada fez fica registrado em
 
 ## Planilha
 
-Abas em uso:
+**A planilha é só o banco de dados do app** (desde 04/12/2026): ninguém
+precisa abrir. Cada aba nasce sozinha no primeiro uso. Abas em uso:
 
 - `Membros`, `Eventos`, `Presencas` — os dados. O app lê e grava aqui,
   filtrando por uma coluna de divisão/categoria (não há aba separada por
   divisão para os dados — ver `PLANO-MULTI-DIVISAO.md`).
-- `Relatorio` — por evento, gerada sob demanda pelo botão "Gerar relatório
-  na planilha" (só aparece dentro do organizador Regional). Mostra as
-  mesmas 3 categorias do app (confirmado/justificada/não justificada), com um
-  resumo por evento igual ao que aparece ao salvar uma convocação colada.
-- `Regional RJ4` — resumo comparativo entre divisões, em 4 janelas de
-  tempo (1/3/6/12 meses), gerada pelo mesmo botão.
-- Uma aba por divisão (`Barra - RJ4`, `Oeste - RJ4`, etc.) — integrantes e
-  % de cada um no topo, eventos e % coloridos por status no meio, e uma
-  seção "FICHAS" embaixo com o histórico evento a evento de cada
-  integrante (espelho da Ficha do membro do app). Também gerada pelo mesmo
-  botão.
-- `Insight RJ4` — espelho do Rank de Insights público do app: média de
-  participação por divisão, ranking de membros e histórico das últimas 20
-  rodadas, com gráfico de tendência. Gerada pelo mesmo botão.
-- `Calendário` — grade visual, um mês por vez, com os eventos marcados em
-  cada dia (cor por divisão). Gerada pelo mesmo botão.
 - `Responsaveis` — quem assina a chamada do WhatsApp (tela "Criar chamada"),
   uma linha por divisão e uma pelo Regional. É dado de verdade, gravado pelo
   app: editar aqui também vale. Nasce sozinha no primeiro "Salvar
@@ -130,8 +115,6 @@ Abas em uso:
   por entrada, saída ou correção, e nada é apagado (corrigir é anular, na
   coluna "Anulado em"). As doações salvas em "Por evento" entram sozinhas
   no item dos alimentos. Nascem sozinhas no primeiro uso.
-- `EstoqueDoacoes` — o formato antigo do estoque (um retrato da quantidade
-  de hoje). Mantida só como backup; nada lê dela desde 19/10/2026.
 - `Caixinha` — nas linhas com Divisao = `regional`, o "ID Membro" é a
   chave de uma divisão (`barra`, `oeste`...): a caixinha do Regional vem
   das divisões, não de integrantes.
@@ -159,9 +142,9 @@ Abas em uso:
 - `EstoqueADMMovimentacoes` — livro de entradas e saídas do Estoque ADM,
   com data, quantidade e destino. Lançamentos corrigidos ficam na aba com
   a data de anulação; o saldo é calculado a partir das linhas ativas.
-- `KV` — formato antigo, mantido apenas como backup da migração inicial.
 
-Todas as abas de resumo (`Calendário`, `Insight RJ4`, `Regional RJ4` e as
-abas por divisão) são regeradas do zero a cada vez - editar direto nelas
-não tem efeito, os dados de verdade vivem em `Membros`/`Eventos`/
-`Presencas`/`InsightRodadas`/`InsightPresencas`.
+**Abas que podem ser apagadas à mão** (nada lê delas desde o Code.gs
+`2026-12-04-planilha-banco`): `Relatorio`, `Regional RJ4`, `Insight RJ4`,
+`Calendário`, as abas por divisão (`Barra - RJ4`, `Oeste - RJ4`…), `KV` e
+`EstoqueDoacoes`. Cuidado pra não apagar `EstoqueDoacoesItens` nem
+`EstoqueDoacoesMov`, que são o estoque de verdade.

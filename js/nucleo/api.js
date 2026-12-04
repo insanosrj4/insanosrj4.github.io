@@ -30,7 +30,7 @@ const READ_RETRIES = 2;
 // precisa dele.
 const ACOES_PROTEGIDAS = [
   'eventoSalvar', 'eventoRemover', 'membroSalvar', 'membroRemover',
-  'criarEventoDeTexto', 'criarEventosDeCalendario', 'relatorio',
+  'criarEventoDeTexto', 'criarEventosDeCalendario',
   'insightSalvar', 'insightRodadaAjustar', 'insightRodadaRemover',
   'insightMembroRemover', 'insightMembroReincluir',
   'responsavel', 'responsavelSalvar', 'textoChamadaSalvar',

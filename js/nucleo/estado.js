@@ -86,8 +86,6 @@ export let state = {
   editingEventId: null,
   reportData: {},
   reportError: null,
-  relatorioState: 'idle',
-  relatorioErro: null,
   confirmDeleteId: null,
   estatisticas: null,
   estatisticasLoading: false,
