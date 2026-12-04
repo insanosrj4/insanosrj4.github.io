@@ -91,6 +91,21 @@ gatilho falhar. O que cada passada fez fica registrado em
 > de hoje fica aberto o dia inteiro de propósito: quem está lá ainda confirma
 > presença pelo celular.
 
+### Backup automático (autorizar uma vez só)
+
+Desde o Code.gs `2026-12-04-backup`, o gatilho da madrugada também guarda,
+uma vez por semana, uma cópia da planilha na pasta **"Backups do app"** do
+Drive (ficam as 8 últimas). Mexer no Drive pede uma autorização a mais do
+Google. Na primeira vez, logo depois de colar o código:
+
+    Apps Script > escolher a função fazerBackup (lista no topo) > Executar
+    > Revisar permissões > escolher a conta > Avançado > Acessar > Permitir
+
+Só depois disso: Implantar > Gerenciar implantações > Nova versão. Depois,
+o menu "Confirmacao MC" da planilha tem o **"Fazer backup agora"**, pra
+forçar um backup na hora. Cada backup (ou falha) aparece no 📜 Registro
+como "Backup da planilha".
+
 ## Planilha
 
 **A planilha é só o banco de dados do app** (desde 04/12/2026): ninguém

@@ -99,11 +99,52 @@ function montaPlanilha(eventos, presencas) {
     getSheetByName: (n) => abas[n] || null,
     insertSheet: (n) => (abas[n] = novaAba(n, [[]])),
     getSpreadsheetTimeZone: () => 'America/Sao_Paulo',
+    getId: () => 'planilha-de-mentira',
+    getName: () => 'Confirmacao MC',
   };
 }
 
+// ---------- o Drive de mentira (o backup automático) ----------------------
+// Pastas e arquivos em memória. `quebrado` faz o makeCopy falhar, como o
+// Drive cheio ou sem autorização.
+function novoDrive() {
+  let n = 0;
+  const pastas = [];
+  const novoArquivo = (nome, criado) => {
+    let lixo = false;
+    return { nome, getName: () => nome, getDateCreated: () => criado, isTrashed: () => lixo, setTrashed(v) { lixo = v; } };
+  };
+  const novaPasta = (nome) => {
+    const arquivos = [];
+    let lixo = false;
+    const pasta = { id: 'pasta' + (++n), nome, arquivos, getId: () => pasta.id, isTrashed: () => lixo, setTrashed(v) { lixo = v; },
+      getFiles() { let i = 0; return { hasNext: () => i < arquivos.length, next: () => arquivos[i++] }; },
+      // pra montar o cenário: um arquivo criado há `dias` dias
+      poe(nome, dias) { const d = new Date(); d.setDate(d.getDate() - dias); arquivos.push(novoArquivo(nome, d)); } };
+    pastas.push(pasta);
+    return pasta;
+  };
+  const drive = {
+    pastas, quebrado: false, novaPasta,
+    DriveApp: {
+      getFolderById(id) { const p = pastas.find(x => x.id === id); if (!p) throw new Error('Pasta não encontrada'); return p; },
+      getFoldersByName(nome) { const l = pastas.filter(p => p.nome === nome && !p.isTrashed()); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
+      createFolder: (nome) => novaPasta(nome),
+      getFileById: () => ({
+        makeCopy(nome, pasta) {
+          if (drive.quebrado) throw new Error('Sem espaço no Drive');
+          const f = novoArquivo(nome, new Date(Date.now() + (++n)));
+          pasta.arquivos.push(f);
+          return f;
+        },
+      }),
+    },
+  };
+  return drive;
+}
+
 // ---------- o ambiente do Apps Script, só o que o Code.gs toca ------------
-function carregaCodeGs(planilhaFalsa, propriedades) {
+function carregaCodeGs(planilhaFalsa, propriedades, drive = novoDrive()) {
   const gatilhos = [];
   const logados = [];
   // Cada addItem do onOpen vira um par [rótulo, nome da função] aqui.
@@ -163,11 +204,12 @@ function carregaCodeGs(planilhaFalsa, propriedades) {
       }),
     },
     ContentService: { createTextOutput: () => ({ setMimeType: () => ({}) }), MimeType: {} },
+    DriveApp: drive.DriveApp,
     console,
   };
   vm.createContext(contexto);
   vm.runInContext(fs.readFileSync(CODE_GS, 'utf8'), contexto, { filename: 'Code.gs' });
-  return { contexto, gatilhos, logados, itensDeMenu, cacheFalso };
+  return { contexto, gatilhos, logados, itensDeMenu, cacheFalso, drive };
 }
 
 // Datas relativas a hoje, pro teste não depender do dia em que roda.
@@ -331,6 +373,7 @@ log('=== o menu da planilha ===');
   const funcoes = itensDeMenu.map(([, fn]) => fn);
   confere('tem "encerrar agora"', funcoes.includes('encerrarEventosVencidosManual'), true);
   confere('tem "ligar o automático"', funcoes.includes('instalarGatilhoDeEncerramentoManual'), true);
+  confere('tem "fazer backup agora"', funcoes.includes('fazerBackupManual'), true);
   // Item apontando pra função que não existe não dá erro na hora de montar o
   // menu: só falha quando alguém clica.
   const orfaos = funcoes.filter(fn => typeof contexto[fn] !== 'function');
@@ -2218,6 +2261,68 @@ log('=== link Atualizar-cadastro: o irmão completa só o que falta, sem ver nad
   confere('o Regional fecha', tenta('cadastroLinkSalvar', { escopo: 'regional', pin: '0418', aberto: false }).aberto, false);
   confere('fechado de novo: a lista some e a gravação é recusada', [tenta('cadastroLista', {}).aberto,
     tenta('cadastroCompletar', { membroId: 'o9', nascimento: '1990-01-01' }).ok], [false, false]);
+}
+
+log('');
+log('=== backup automático: uma cópia por semana, ficam as 8 últimas ===');
+{
+  const vivos = (pasta) => pasta.arquivos.filter(f => !f.isTrashed()).map(f => f.nome);
+  const doRegistro = (p) => (p.abas.Registro ? p.abas.Registro.dados.slice(1) : []);
+
+  // A primeira madrugada: cria a pasta, copia e anota.
+  const props = {};
+  const p = montaPlanilha([], []);
+  const { contexto, drive } = carregaCodeGs(p, props);
+  contexto.encerrarEventosVencidos();
+  const pasta = drive.pastas.find(x => x.nome === 'Backups do app');
+  confere('cria a pasta "Backups do app"', !!pasta, true);
+  confere('copia a planilha com a data no nome', vivos(pasta), [`Backup ${daquiA(0)} - Confirmacao MC`]);
+  confere('guarda o dia do último backup', props.BACKUP_ULTIMO, daquiA(0));
+  const reg = doRegistro(p);
+  confere('anota no Registro como OK', [reg.length, reg[0][1], reg[0][2], reg[0][4]], [1, 'Backup da planilha', 'Automático', 'OK']);
+
+  // As madrugadas seguintes da mesma semana não copiam de novo.
+  contexto.encerrarEventosVencidos();
+  confere('na mesma semana não copia de novo', [vivos(pasta).length, doRegistro(p).length], [1, 1]);
+  props.BACKUP_ULTIMO = daquiA(-6);
+  contexto.encerrarEventosVencidos();
+  confere('com 6 dias ainda não', vivos(pasta).length, 1);
+  props.BACKUP_ULTIMO = daquiA(-7);
+  contexto.encerrarEventosVencidos();
+  confere('com 7 dias copia de novo', vivos(pasta).length, 2);
+  confere('e usa a mesma pasta', drive.pastas.filter(x => x.nome === 'Backups do app').length, 1);
+}
+{
+  // Ficam só as 8 mais novas; o que não é backup fica.
+  const props = {};
+  const p = montaPlanilha([], []);
+  const drive = novoDrive();
+  const pasta = drive.novaPasta('Backups do app');
+  for (let i = 1; i <= 9; i++) pasta.poe(`Backup velho ${i}`, i * 7);
+  pasta.poe('Planilha que o dono guardou aqui', 400);
+  const { contexto } = carregaCodeGs(p, props, drive);
+  const r = contexto.fazerBackup();
+  const vivos = pasta.arquivos.filter(f => !f.isTrashed()).map(f => f.nome);
+  confere('acha a pasta que já existia pelo nome', props.BACKUP_PASTA_ID, pasta.id);
+  confere('manda pra lixeira os 2 mais velhos', [r.apagados, vivos.includes('Backup velho 9'), vivos.includes('Backup velho 8'), vivos.includes('Backup velho 7')], [2, false, false, true]);
+  confere('ficam 8 backups', vivos.filter(n => n.startsWith('Backup ')).length, 8);
+  confere('não mexe no que não é backup', vivos.includes('Planilha que o dono guardou aqui'), true);
+}
+{
+  // Falhou: anota o erro, não marca como feito e tenta na madrugada seguinte.
+  const props = { BACKUP_ULTIMO: daquiA(-10) };
+  const p = montaPlanilha([ev('ontem', daquiA(-1), 'ativo')], []);
+  const drive = novoDrive();
+  drive.quebrado = true;
+  const { contexto } = carregaCodeGs(p, props, drive);
+  const r = contexto.encerrarEventosVencidos();
+  confere('o encerramento acontece mesmo com o backup falhando', [r.encerrados, coluna(p, 'Eventos', 6)[0]], [1, 'encerrado']);
+  const reg = p.abas.Registro.dados.slice(1);
+  confere('o erro vai pro Registro (aparece no "Só erros")', [reg[0][1], reg[0][4], reg[0][5]], ['Backup da planilha', 'Erro', 'Sem espaço no Drive']);
+  confere('não conta como feito', props.BACKUP_ULTIMO, daquiA(-10));
+  drive.quebrado = false;
+  contexto.encerrarEventosVencidos();
+  confere('na madrugada seguinte tenta de novo e consegue', props.BACKUP_ULTIMO, daquiA(0));
 }
 
 log('');

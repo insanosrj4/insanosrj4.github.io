@@ -1663,6 +1663,36 @@ são erro, são digitação.
   novo funciona: os erros do celular entram como "Erro na tela", sem o
   detalhe, e o erro ao carregar não entra.
 
+## 💾 Backup automático da planilha
+
+Criado em 04/12/2026, junto com a decisão de a planilha ser só o banco de
+dados: ela é o único lugar onde estão os dados do clube, e ninguém mais olha
+pra ela, então um estrago podia passar semanas sem ninguém ver.
+
+- **Uma cópia inteira por semana** (`backupSePreciso` / `fazerBackup`, no
+  `Code.gs`), na pasta **"Backups do app"** do Drive do dono da planilha,
+  com o nome "Backup aaaa-mm-dd - <nome da planilha>". Ficam as **8 mais
+  novas** (dois meses); as mais velhas vão pra lixeira do Drive, que ainda
+  segura 30 dias. Só o que o backup criou (nome começando com "Backup ") é
+  mexido; outro arquivo posto na pasta fica.
+- **Quem chama é o gatilho da madrugada** (`encerrarEventosVencidos`), que
+  roda todo dia: só copia quando o último backup que **deu certo** tem 7 dias
+  ou mais (`BACKUP_ULTIMO`, nas Propriedades do Script). O encerramento vem
+  antes e nunca depende do backup.
+- **Falhou, tenta de novo** na madrugada seguinte. Certo ou errado, entra uma
+  linha no 📜 Registro ("Backup da planilha", com "Automático" no lugar da
+  divisão), então uma falha aparece no ❌ Só erros.
+- A pasta é guardada pelo ID (`BACKUP_PASTA_ID`): renomear não cria outra.
+- **Precisa de autorização do Drive** na primeira vez: menu da planilha
+  "Confirmacao MC" › **"Fazer backup agora"** (`fazerBackupManual`), que
+  também serve pra forçar um backup na hora.
+- **Restaurar** é manual, se um dia precisar: abrir a cópia no Drive e
+  trazer a aba estragada (ou os dados dela) de volta pra planilha. A cópia
+  leva junto o Apps Script, mas sem a implantação nem o gatilho: ela não
+  responde ao app nem roda de madrugada.
+- Testes: bloco "backup automático" do `planilha.mjs`, com um Drive de
+  mentira. **Precisa do Code.gs `2026-12-04-backup`.**
+
 ## A convocação: o app lê e escreve
 
 Este é um ciclo fechado que vale entender junto, porque as duas pontas usam

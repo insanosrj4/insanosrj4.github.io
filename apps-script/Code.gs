@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-12-04-planilha-banco';
+var VERSAO = '2026-12-04-backup';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -1577,6 +1577,12 @@ function encerrarEventosVencidos() {
   var r = encerrarVencidosComTrava();
   // Na mesma passada da madrugada: o Registro guarda so 90 dias.
   try { Logger.log('Registro: ' + limparRegistroAntigo() + ' linha(s) antiga(s) apagada(s)'); } catch (e) { Logger.log('Limpar registro falhou: ' + e); }
+  // E o backup da semana (04/12/2026). fazerBackup nunca lanca, mas o try
+  // fica: o encerramento ja foi feito e nada aqui pode desfaze-lo.
+  try {
+    var b = backupSePreciso();
+    Logger.log(b.feito ? 'Backup: ' + b.nome : (b.ok ? 'Backup: ainda nao (ultimo em ' + b.ultimo + ')' : 'Backup falhou: ' + b.erro));
+  } catch (e) { Logger.log('Backup falhou: ' + e); }
   return r;
 }
 
@@ -3877,11 +3883,118 @@ function lerMovimentos(divisao, pin) {
   return { ok: true, movimentos: movimentos };
 }
 
+// ---------- BACKUP AUTOMATICO (04/12/2026) ----------
+// A planilha e o unico lugar onde estao os dados do clube, e ninguem mais
+// olha pra ela: se algo apagar ou estragar dados, pode passar semanas sem
+// ninguem perceber. Por isso, uma vez por semana, uma copia inteira vai pra
+// pasta "Backups do app" no Drive do dono, e ficam so as 8 ultimas (as mais
+// velhas vao pra lixeira do Drive, que ainda segura 30 dias).
+//
+// Quem chama e o gatilho da madrugada (encerrarEventosVencidos), que roda
+// todo dia: so copia quando o ultimo backup que DEU CERTO tem 7 dias ou mais.
+// Se falhar, tenta de novo na madrugada seguinte. Certo ou errado, fica uma
+// linha no Registro ("Backup da planilha"), entao uma falha aparece no
+// "So erros" do app.
+//
+// Mexer no Drive pede uma autorizacao a mais: na primeira vez, rodar o
+// "Fazer backup agora" (menu da planilha) e aceitar.
+var BACKUP_PASTA = 'Backups do app';
+var BACKUP_PREFIXO = 'Backup ';
+var BACKUP_DIAS = 7;
+var BACKUP_GUARDAR = 8;
+var PROP_BACKUP_ULTIMO = 'BACKUP_ULTIMO';
+var PROP_BACKUP_PASTA = 'BACKUP_PASTA_ID';
+
+// Dias inteiros entre duas datas 'aaaa-mm-dd'.
+function diasEntreDatas(de, ate) {
+  var a = de.split('-'), b = ate.split('-');
+  var da = Date.UTC(+a[0], +a[1] - 1, +a[2]), db = Date.UTC(+b[0], +b[1] - 1, +b[2]);
+  return Math.round((db - da) / 86400000);
+}
+
+// O que a madrugada chama: faz o backup so se ja passou uma semana.
+function backupSePreciso() {
+  var hoje = Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd');
+  var ultimo = PropertiesService.getScriptProperties().getProperty(PROP_BACKUP_ULTIMO) || '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(ultimo) && diasEntreDatas(ultimo, hoje) < BACKUP_DIAS) {
+    return { ok: true, feito: false, ultimo: ultimo };
+  }
+  return fazerBackup();
+}
+
+// Faz o backup agora, sem olhar a data. Nunca derruba quem chamou: o erro
+// volta na resposta e vai pro Registro.
+function fazerBackup() {
+  var props = PropertiesService.getScriptProperties();
+  var hoje = Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd');
+  try {
+    var ss = planilha();
+    var pasta = pastaDeBackup(props);
+    var nome = BACKUP_PREFIXO + hoje + ' - ' + ss.getName();
+    DriveApp.getFileById(ss.getId()).makeCopy(nome, pasta);
+    props.setProperty(PROP_BACKUP_ULTIMO, hoje);
+    var apagados = apagarBackupsAntigos(pasta);
+    anotarBackupNoRegistro(nome + (apagados ? ' · ' + apagados + ' antigo(s) pra lixeira' : ''), '');
+    return { ok: true, feito: true, nome: nome, apagados: apagados };
+  } catch (e) {
+    var erro = String(e && e.message || e);
+    try { anotarBackupNoRegistro('não foi feito', erro); } catch (e2) { Logger.log('Registro falhou: ' + e2); }
+    return { ok: false, feito: false, erro: erro };
+  }
+}
+
+// A pasta: a que ja foi usada (guardada pelo ID, pra sobreviver a uma troca
+// de nome), senao a que tem o nome, senao uma nova.
+function pastaDeBackup(props) {
+  var id = props.getProperty(PROP_BACKUP_PASTA);
+  if (id) {
+    try {
+      var guardada = DriveApp.getFolderById(id);
+      if (!guardada.isTrashed()) return guardada;
+    } catch (e) { /* apagada de vez: cai pra baixo */ }
+  }
+  var achadas = DriveApp.getFoldersByName(BACKUP_PASTA);
+  var pasta = achadas.hasNext() ? achadas.next() : DriveApp.createFolder(BACKUP_PASTA);
+  props.setProperty(PROP_BACKUP_PASTA, pasta.getId());
+  return pasta;
+}
+
+// Fica so com as BACKUP_GUARDAR mais novas. So mexe no que o backup criou
+// (nome comecando com "Backup "): outro arquivo posto na pasta fica.
+function apagarBackupsAntigos(pasta) {
+  var copias = [];
+  var it = pasta.getFiles();
+  while (it.hasNext()) {
+    var f = it.next();
+    if (String(f.getName()).indexOf(BACKUP_PREFIXO) === 0 && !f.isTrashed()) copias.push(f);
+  }
+  copias.sort(function (a, b) { return b.getDateCreated().getTime() - a.getDateCreated().getTime(); });
+  var velhas = copias.slice(BACKUP_GUARDAR);
+  velhas.forEach(function (f) { f.setTrashed(true); });
+  return velhas.length;
+}
+
+function anotarBackupNoRegistro(detalhe, erro) {
+  gravarNoRegistro([quandoAgoraRegistro(), 'Backup da planilha', 'Automático', detalhe,
+    erro ? 'Erro' : 'OK', erro, '']);
+}
+
+// Pelo menu da planilha: forca um backup na hora (e, na primeira vez, e o
+// que pede a autorizacao do Drive).
+function fazerBackupManual() {
+  var r = fazerBackup();
+  SpreadsheetApp.getUi().alert(r.ok
+    ? 'Backup feito: "' + r.nome + '", na pasta "' + BACKUP_PASTA + '" do seu Drive.'
+      + (r.apagados ? '\n\n' + r.apagados + ' backup(s) antigo(s) foram pra lixeira (ficam só os ' + BACKUP_GUARDAR + ' mais novos).' : '')
+    : 'O backup não foi feito.\n\nMotivo: ' + r.erro);
+}
+
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Confirmacao MC')
     .addItem('Encerrar eventos vencidos agora', 'encerrarEventosVencidosManual')
     .addItem('Ligar o encerramento automatico', 'instalarGatilhoDeEncerramentoManual')
+    .addItem('Fazer backup agora', 'fazerBackupManual')
     .addToUi();
 }
 
