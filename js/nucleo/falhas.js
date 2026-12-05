@@ -56,6 +56,7 @@ const O_QUE = {
   pretendenteAprovar: 'aprovar o pretendente',
   pretendenteRemover: 'apagar a ficha',
   pretendenteEditar: 'salvar a correção da ficha',
+  formularioSocialBuscar: 'buscar o formulário oficial',
   cadastroLinkSalvar: p => (p && String(p.aberto) === 'true' ? 'abrir o link Atualizar-cadastro' : 'fechar o link Atualizar-cadastro'),
 };
 

@@ -106,6 +106,39 @@ o menu "Confirmacao MC" da planilha tem o **"Fazer backup agora"**, pra
 forçar um backup na hora. Cada backup (ou falha) aparece no 📜 Registro
 como "Backup da planilha".
 
+### Formulário oficial das Ações Sociais (autorizar uma vez só)
+
+Desde o Code.gs `2026-12-05-formulario-social`, o gatilho da madrugada
+também lê, uma vez por dia, as Ações Sociais da RJ4 no formulário oficial do
+clube (a planilha de todas as regionais, aberta pelo link) e guarda na aba
+`FormularioSocial`, pro Painel Social. Acessar um endereço de fora pede uma
+autorização a mais do Google. Na primeira vez, logo depois de colar o código:
+
+    Apps Script > escolher a função buscarFormularioSocialManual (lista no topo) > Executar
+    > Revisar permissões > escolher a conta > Avançado > Acessar > Permitir
+
+Em 05/12/2026 o Google não pediu a permissão nova sozinho (o projeto já
+estava autorizado). A saída foi escrever a lista de permissões no
+`appsscript.json` (engrenagem > "Mostrar arquivo de manifesto"), que hoje é:
+
+    "oauthScopes": [
+      "https://www.googleapis.com/auth/spreadsheets",
+      "https://www.googleapis.com/auth/script.container.ui",
+      "https://www.googleapis.com/auth/drive",
+      "https://www.googleapis.com/auth/script.scriptapp",
+      "https://www.googleapis.com/auth/script.external_request"
+    ]
+
+Com a lista escrita, o Google NÃO descobre mais sozinho: se o Code.gs passar
+a usar outro serviço do Google (Gmail, Agenda...), a permissão dele tem de
+entrar nessa lista, senão dá "Você não tem permissão para chamar...".
+
+Só depois disso: Implantar > Gerenciar implantações > Nova versão. Depois,
+o menu "Confirmacao MC" da planilha tem o **"Buscar o formulario oficial
+agora"**, e o Painel tem o 🔄 Buscar agora. Cada busca (ou falha) aparece no
+📜 Registro como "Formulário oficial". Se eles trocarem de planilha, o
+endereço fica em `FORM_SOCIAL_PLANILHA` e `FORM_SOCIAL_GID` no Code.gs.
+
 ## Planilha
 
 **A planilha é só o banco de dados do app** (desde 04/12/2026): ninguém
@@ -154,6 +187,10 @@ precisa abrir. Cada aba nasce sozinha no primeiro uso. Abas em uso:
   acrescentadas sozinhas.
 - `EstoqueADMItens` — cadastro dos materiais administrativos do Regional.
   Uma linha por material; nasce no primeiro acesso ao Estoque ADM.
+- `FormularioSocial` — as Ações Sociais da RJ4 lidas do formulário oficial
+  do clube, de 01/12/2026 em diante e sem e-mail. Reescrita a cada busca
+  (madrugada ou 🔄 Buscar agora); só o Painel Social lê. Apagar não estraga
+  nada: volta na próxima busca.
 - `EstoqueADMMovimentacoes` — livro de entradas e saídas do Estoque ADM,
   com data, quantidade e destino. Lançamentos corrigidos ficam na aba com
   a data de anulação; o saldo é calculado a partir das linhas ativas.

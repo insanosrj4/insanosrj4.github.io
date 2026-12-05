@@ -2106,7 +2106,7 @@ log('=== ficha de admissão: máscaras, CPF e a conferência antes de enviar ===
   const bloco = /var ACOES_PROTEGIDAS = \[([\s\S]*?)\];/.exec(code)[1].replace(/\/\/.*$/gm, '');
   const protegidas = [...bloco.matchAll(/'([a-zA-Z]+)'/g)].map(m => m[1]);
   const LEITURAS = ['responsavel', 'doacoes', 'caixinha', 'movimentos', 'estoqueAdm', 'acoesSociais', 'fichaMembro',
-    'fichasVarias', 'aniversarios', 'funcoesEspeciais', 'pretendentes', 'registro', 'fichaCadastro'];
+    'fichasVarias', 'aniversarios', 'funcoesEspeciais', 'pretendentes', 'registro', 'fichaCadastro', 'formularioSocial'];
   const semFrase = protegidas.filter(a => !LEITURAS.includes(a)).concat(['presenca']).filter(a => !F.ehGravacaoComAviso(a));
   confere('toda gravação tem a frase do balão', semFrase, []);
   confere('leitura e ficha do pretendente não abrem balão', LEITURAS.concat(['dados', 'presencas', 'admissaoEnviar']).filter(a => F.ehGravacaoComAviso(a)), []);

@@ -472,6 +472,13 @@ export let state = {
   painelSocialSalvando: false,
   // O evento do Painel com o "Excluir?" aberto (o segundo toque); null = nenhum.
   painelSocialExcluir: null,
+  // O formulario oficial das Acoes Sociais (04/12/2026), so no Painel Social:
+  // { acoes, desde, buscadoEm } (null = ainda nao leu), o carregar/buscar e
+  // o erro de cada um.
+  formSocial: null,
+  formSocialCarregando: false,
+  formSocialBuscando: false,
+  formSocialErro: null,
   planejadoresCarregando: false,
   eventosAtualizando: false,
   eventosErro: null,

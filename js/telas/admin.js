@@ -8,7 +8,7 @@
 import { escopoPorChave, temDoacoesECaixinha } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { escapeHtml } from '../nucleo/util.js';
-import { carregarAcoesSociais, carregarPlanejadoresDivisoes, recarregarEventos, carregarCaixinha, carregarDoacoes, carregarEstoqueAdm, carregarFuncoesEspeciais, carregarMovimentos, carregarPretendentes, loadEstatisticas, loadInsightStats, loadReportData } from '../dados/carregar.js';
+import { carregarAcoesSociais, carregarFormularioSocial, carregarPlanejadoresDivisoes, recarregarEventos, carregarCaixinha, carregarDoacoes, carregarEstoqueAdm, carregarFuncoesEspeciais, carregarMovimentos, carregarPretendentes, loadEstatisticas, loadInsightStats, loadReportData } from '../dados/carregar.js';
 import { fecharFormFinanceiro, fecharMesCaixinha } from '../fluxos/doacoes-caixinha.js';
 import { fecharPainelMovimento } from '../fluxos/movimentos.js';
 import { render } from '../nucleo/render.js';
@@ -278,7 +278,7 @@ export async function abrirAbaOrganizador(aba) {
   // Os eventos de novo: as divisoes marcam Acao Social com o app aberto.
   if (aba.startsWith('painel-social') && entrandoNaSecao) {
     state.planejadoresDados = null;
-    await recarregarEventos();
+    await Promise.all([recarregarEventos(), carregarFormularioSocial()]);
   }
   // Os planejadores das 6 divisoes: so quando abre a aba, uma vez por entrada.
   if (aba === 'painel-social-planejadores' && !state.planejadoresDados) await carregarPlanejadoresDivisoes();

@@ -198,6 +198,7 @@ pronto. Dá pra abrir e consertar um dado à mão, se preciso.
 | `EstoqueDoacoesMov` | o livro do estoque das doações: uma linha por entrada (avulsa ou dos eventos), saída (com o destino) ou correção automática; corrigir é anular. Nada é apagado |
 | `EstoqueADMItens` | cadastro dos materiais administrativos do Regional; uma linha por material |
 | `EstoqueADMMovimentacoes` | livro permanente de entradas, saídas e anulações do Estoque ADM; o saldo é calculado a partir dele |
+| `FormularioSocial` | as Ações Sociais da RJ4 lidas do formulário oficial do clube (de 01/12/2026 em diante, sem e-mail), reescrita a cada busca; só o Painel Social lê |
 | `Caixinha` | uma linha por divisão × mês × integrante que devia pagar, com Sim/Não e o **valor** pago |
 | `CaixinhaFinanceiro` | o controle financeiro da caixinha: uma linha por entrada ou saída lançada, e o saldo inicial de cada divisão |
 | `FuncoesEventos` | os eventos das Funções especiais (Batedores e Caveiras): id, função, nome, data, horário, endereço, status |
@@ -1374,6 +1375,44 @@ mês**. Só no Regional, e o primeiro card da área. Tela em
   convocado (a divisão inteira, só os ativos, ou ninguém = só registro).
   **"🏁 Já aconteceu" cria encerrado e sempre sem convocados** — encerrar
   com gente convocada viraria falta (Infracional) de todo mundo.
+- **📋 Formulário oficial** (05/12/2026): o clube registra toda Ação
+  Social num formulário do Google, que cai numa planilha de todas as
+  regionais, aberta pelo link (não é nossa: é dos superiores). O Social
+  Regional monta o relatório dele com ela, e pediu que o Painel mostre o
+  mesmo que ela.
+  - **Code.gs** (`2026-12-05-formulario-social`, seção FORMULARIO OFICIAL):
+    `buscarFormularioSocial` pede ao Google só as linhas da "Rio de Janeiro 4"
+    (gviz com `where D = ...`, ~30 KB em vez de 11 MB); se as colunas mudarem
+    de lugar, baixa a planilha inteira e acha as colunas pelo nome
+    (`COLUNAS_FORM_SOCIAL`). Só lê; nunca o e-mail. Fica só o que tem data
+    de `FORM_SOCIAL_DESDE` (01/12/2026) em diante.
+  - **Divisão** digitada à mão: `DIVISOES_FORM_SOCIAL` reconhece as
+    variações ("Oeste RJ 4", "Barra da tijuca", "Ação Regional" = Regional).
+    A Leste (saiu da RJ4) e o que não bater ficam de fora, contados.
+  - **Data** sem ano ("29/11"): o ano que deixa a ação mais perto do carimbo
+    de envio, nunca mais de 31 dias depois dele (`dataDoFormulario`). O
+    carimbo vem em dia/mês ou mês/dia (`carimboDoFormulario`); sem carimbo,
+    vale hoje.
+  - Guarda na aba `FormularioSocial` (reescrita inteira a cada busca). Busca
+    no gatilho da madrugada (`buscarFormularioSocialAutomatico`, anota
+    "Formulário oficial" no Registro, certo ou errado) e no **🔄 Buscar
+    agora** do Painel (`formularioSocialBuscar`). Ler é `formularioSocial`.
+    As duas só com o PIN do Regional. Menu da planilha: "Buscar o
+    formulário oficial agora" — é ele que pede a autorização de acessar
+    endereço de fora (`UrlFetchApp`), uma vez só.
+  - **No app** (`juntarComFormulario`, `dominio/painel-social.js`): mesma
+    divisão + mesma data = a mesma ação. O evento do app fica, com
+    "📋 Também no formulário" e como realizada se a data já chegou. O que só
+    está no formulário vira uma ação `form-…` ("📋 Do formulário · Social"),
+    que não abre evento e não vale pelas divisões (mesmo do Regional). A
+    Ação Social do app já feita, de 01/12 em diante, sem formulário ganha
+    "⚠️ Sem formulário enviado".
+  - Usado **só no Painel Social**: calendário, lista do mês, quadro das
+    divisões, grade do ano e Relatório 10 dias (`eventosDoPainel()`). As
+    obrigatórias do Regional, as reuniões e os planejadores seguem só com
+    o app. Nada vai pro rank, Relatórios, Obrigatoriedades ou mural.
+  - Cartão "📋 Formulário oficial" no topo do Painel e do Relatório 10 dias:
+    quantas ações, quando foi a última busca, 🔄 Buscar agora e o erro.
 - **✏️ Editar e 🗑️ Excluir** (04/12/2026): nas listas "Ações sociais de
   <mês>" e "Reuniões dos sociais de <mês>" do Painel, só nos eventos que
   nasceram no ➕ Registrar (`ehDoPainel` em `dominio/painel-social.js`: a
@@ -1870,7 +1909,7 @@ a cada mudança:
 | `servidor.py` | serve o app local com o cache desligado |
 | `estrutura.py` | 7 verificações: imports circulares, hierarquia de camadas, sintaxe, nome sem import, import sobrando, ações sem tratador |
 | `regras.mjs` | as regras do clube que, se quebrarem, saem erradas numa convocação sem ninguém perceber |
-| `telas.mjs` | desenha as 418 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
+| `telas.mjs` | desenha as 424 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
 | `planilha.mjs` | roda o `Code.gs` de verdade contra uma planilha de mentira: encerramento automático, PIN, relatório individual, responsável, textos, chamada do evento, doações, caixinha e entrada/saída |
 
 O `--html` do `telas.mjs` é a rede de proteção mais útil: captura o HTML de
@@ -2017,7 +2056,7 @@ ferramentas, acima):
 
     py ferramentas/estrutura.py     # imports, camadas, sintaxe, ações
     node ferramentas/regras.mjs     # ordem hierárquica e formato da convocação
-    node ferramentas/telas.mjs      # desenha as 418 telas e abas
+    node ferramentas/telas.mjs      # desenha as 424 telas e abas
     node ferramentas/planilha.mjs   # o encerramento automático, no Code.gs
 
 Eles dizem que o app **não quebrou**, não que está bonito: não cobrem

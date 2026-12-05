@@ -49,6 +49,8 @@ const ACOES_PROTEGIDAS = [
   'registro',
   // O liga/desliga do link Atualizar-cadastro (27/11/2026): so o Regional.
   'cadastroLinkSalvar',
+  // O formulario oficial das Acoes Sociais (04/12/2026): so o Regional.
+  'formularioSocial', 'formularioSocialBuscar',
 ];
 
 // Anexa escopo+PIN quando a acao exige. Some do caminho nas demais, pra

@@ -33,6 +33,48 @@ export function acoesSociaisDoMes(eventos, mes) {
 
 export function foiRealizada(ev) { return ev.status === 'encerrado'; }
 
+// ---------- o formulario oficial das Acoes Sociais (04/12/2026) ----------
+//
+// O clube registra toda Acao Social num formulario do Google; o Code.gs
+// guarda as linhas da RJ4 (de `desde` em diante) e o Painel junta com as
+// Acoes Sociais do app. SO o Painel Social usa esta lista - nada disso vai
+// pro rank, relatorios ou obrigatoriedades do resto do app.
+//   - Mesma divisao e mesma data = a mesma acao: o evento do app fica, com
+//     `formulario` (o registro) e como realizada se a data ja chegou.
+//   - Registro sem evento no app vira uma acao "do formulario" (id
+//     'form-...', `formulario`), realizada se a data ja chegou. Nao vale
+//     pelas divisoes, mesmo sendo do Regional (dispensaObrigatoriedade).
+//   - Acao do app ja feita, de `desde` em diante, sem registro no
+//     formulario: `semFormulario` (o aviso ⚠️ - esqueceram de enviar).
+export const PREFIXO_FORMULARIO = 'form-';
+export function doFormulario(ev) { return !!ev && String(ev.id || '').startsWith(PREFIXO_FORMULARIO); }
+
+export function juntarComFormulario(eventos, form, hoje) {
+  const lista = (eventos || []).slice();
+  if (!form || !Array.isArray(form.acoes)) return lista;
+  const desde = form.desde || '';
+  const juntos = new Map();
+  const extras = [];
+  [...form.acoes]
+    .sort((a, b) => String(a.data).localeCompare(String(b.data)) || String(a.enviadoEm).localeCompare(String(b.enviadoEm)))
+    .forEach(a => {
+      const ev = lista.find(e => e.tipo === TIPO_SOCIAL && e.categoria === a.divisao && e.data === a.data && !juntos.has(e.id));
+      if (ev) { juntos.set(ev.id, a); return; }
+      extras.push({
+        id: PREFIXO_FORMULARIO + a.id, nome: a.tipo || TIPO_SOCIAL, data: a.data, horario: '', endereco: '',
+        categoria: a.divisao, tipo: TIPO_SOCIAL, status: a.data <= hoje ? 'encerrado' : 'ativo', memberIds: [],
+        outros: a.descricao || '', chamada: { dispensaObrigatoriedade: false }, formulario: a,
+      });
+    });
+  return lista.map(ev => {
+    const a = juntos.get(ev.id);
+    if (a) return { ...ev, formulario: a, status: ev.data <= hoje ? 'encerrado' : ev.status, outros: ev.outros || a.descricao || '' };
+    const jaFoi = ev.data < hoje || (ev.data === hoje && foiRealizada(ev));
+    if (ev.tipo === TIPO_SOCIAL && desde && ev.data >= desde && jaFoi) return { ...ev, semFormulario: true };
+    return ev;
+  }).concat(extras);
+}
+
 // ---------- a reuniao dos sociais (13/11/2026) ----------
 //
 // O Social Regional marca, pelo ➕ Registrar evento do Painel, reunioes com

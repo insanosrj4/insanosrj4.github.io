@@ -15,8 +15,12 @@
 // 🗑️ Excluir nas listas do mes (04/12/2026).
 // So le os eventos (state.events), buscados de novo ao entrar. As contas
 // moram em dominio/painel-social.js.
+// Desde 04/12/2026 junta tambem o formulario oficial das Acoes Sociais
+// (state.formSocial): calendario, lista, quadro, grade do ano e Relatorio
+// 10 dias usam eventosDoPainel(). As obrigatorias, as reunioes e os
+// planejadores continuam so com os eventos do app.
 
-import { carregarPlanejadoresDivisoes, recarregarEventos, salvarOuAvisar } from '../dados/carregar.js';
+import { carregarFormularioSocial, carregarPlanejadoresDivisoes, recarregarEventos, salvarOuAvisar } from '../dados/carregar.js';
 import { DIAS_SEMANA_LETRA, MESES_ABREV, NOMES_MESES, corTipoEvento, emojiTipoEvento, escopoPorChave, escoposNaOrdemOficial } from '../nucleo/config.js';
 import { genId, state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -27,7 +31,7 @@ import { construirGradeCalendario } from '../dominio/estatisticas.js';
 import { valeParaAsDivisoes } from '../dominio/obrigatoriedades.js';
 import { quandoEOnde, situacaoPorChave } from '../dominio/acoes-sociais.js';
 import { chamadaParaGuardar } from '../dominio/convocacao.js';
-import { ESTADOS_SOCIAL, TIPO_REUNIAO, TIPO_SOCIAL, chaveDoMes, convocadosDaReuniao, ehDoPainel, ehReuniaoDosSociais, reunioesSociaisDoMes, cumpriu, foiRealizada, gradeDoAno, gradePlanejadores, obrigatoriasDoAno, periodoDecendial, planejadoresDoMes, periodoVizinho, quadroDoMes, relatorioDecendial, rotuloDoDecendio, textoChamadoSocial, textoPrazoObrigatoria, textoRelatorioDecendial } from '../dominio/painel-social.js';
+import { ESTADOS_SOCIAL, TIPO_REUNIAO, TIPO_SOCIAL, chaveDoMes, convocadosDaReuniao, doFormulario, ehDoPainel, ehReuniaoDosSociais, juntarComFormulario, reunioesSociaisDoMes, cumpriu, foiRealizada, gradeDoAno, gradePlanejadores, obrigatoriasDoAno, periodoDecendial, planejadoresDoMes, periodoVizinho, quadroDoMes, relatorioDecendial, rotuloDoDecendio, textoChamadoSocial, textoPrazoObrigatoria, textoRelatorioDecendial } from '../dominio/painel-social.js';
 
 const COR_SOCIAL = corTipoEvento(TIPO_SOCIAL);
 const COR_REUNIAO = corTipoEvento(TIPO_REUNIAO);
@@ -48,10 +52,55 @@ function mesOlhado() {
   };
 }
 
+// Os eventos do app + o formulario oficial, sem repetir (juntarComFormulario).
+function eventosDoPainel() { return juntarComFormulario(state.events, state.formSocial, hojeISO()); }
+
 function quadro() {
   const { ano, mes } = mesOlhado();
-  return quadroDoMes(state.events, chaveDoMes(ano, mes), hojeISO());
+  return quadroDoMes(eventosDoPainel(), chaveDoMes(ano, mes), hojeISO());
 }
+
+// "04/12 às 01:02" a partir de '2026-12-04 01:02:33'.
+function quandoBuscou(t) {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(String(t || ''));
+  return m ? `${m[3]}/${m[2]} às ${m[4]}:${m[5]}` : '';
+}
+
+// O cartao do formulario oficial: quando foi a ultima busca, quantas acoes
+// da RJ4 vieram e o 🔄 Buscar agora.
+function cardFormulario() {
+  const f = state.formSocial;
+  const ocupado = state.formSocialCarregando || state.formSocialBuscando;
+  const desde = f && f.desde ? formatDataBR(f.desde) : '01/12/2026';
+  const linha = state.formSocialBuscando ? '🔄 Buscando no formulário oficial…'
+    : state.formSocialCarregando ? '🔄 Lendo o formulário oficial…'
+    : f ? `${f.acoes.length} ${f.acoes.length === 1 ? 'ação' : 'ações'} da RJ4 desde ${escapeHtml(desde)}${f.buscadoEm ? ` · buscado em ${escapeHtml(quandoBuscou(f.buscadoEm))}` : ' · ainda não buscado'}`
+    : '';
+  return `
+    <div class="card painel-social-form-oficial no-print">
+      <div class="painel-social-form-oficial-linha">
+        <div style="min-width:0;">
+          <div class="painel-titulo" style="margin:0;">📋 Formulário oficial</div>
+          <div class="painel-social-detalhe">${linha}</div>
+        </div>
+        <button class="btn secondary" data-action="painel-social-formulario-buscar" ${ocupado ? 'disabled' : ''}>🔄 Buscar agora</button>
+      </div>
+      ${state.formSocialErro ? `<div class="painel-social-detalhe" style="color:${COR_URGENTE}; margin-top:6px;">Não consegui ler o formulário (${escapeHtml(state.formSocialErro)}). O painel mostra só o que está no app.</div>` : ''}
+    </div>
+  `;
+}
+
+// A marca de cada acao no Painel: veio do formulario, esta nos dois, ou foi
+// feita no app e ninguem mandou o formulario.
+function marcaFormulario(ev) {
+  if (doFormulario(ev)) return `<div class="painel-social-detalhe painel-social-marca">📋 Do formulário${ev.formulario.social ? ` · ${escapeHtml(ev.formulario.social)}` : ''}</div>`;
+  if (ev.formulario) return '<div class="painel-social-detalhe painel-social-marca">📋 Também no formulário</div>';
+  if (ev.semFormulario) return `<div class="painel-social-detalhe painel-social-marca" style="color:${COR_ATENCAO};">⚠️ Sem formulário enviado</div>`;
+  return '';
+}
+
+// Tocar abre o evento - menos a acao que so existe no formulario.
+function abrirEvento(ev) { return doFormulario(ev) ? '' : `data-action="open-event" data-id="${escapeHtml(ev.id)}"`; }
 
 function avisoDaBusca() {
   return `
@@ -73,6 +122,7 @@ export function renderAdminPainelSocial() {
   const reunioes = reunioesSociaisDoMes(state.events, chaveDoMes(ano, mes));
   return `
     ${avisoDaBusca()}
+    ${cardFormulario()}
     <div class="pc-colunas"><div>
     <div class="card calendario-card">
       <div class="calendario-cabecalho">
@@ -151,10 +201,12 @@ function listaDoMes(q) {
         const diaHora = [`${diaDaSemana(ev.data)}, ${formatDataBR(ev.data).slice(0, 5)}`, ev.horario].filter(Boolean).join(' · ');
         return `
           <div class="member-row painel-social-acao">
-            <div class="member-head" data-action="open-event" data-id="${escapeHtml(ev.id)}">
+            <div class="member-head" ${abrirEvento(ev)}>
               <div class="painel-social-acao-corpo">
                 <div class="member-name">${escapeHtml(ev.nome)}</div>
                 <div class="painel-social-detalhe">${escapeHtml(diaHora)} · <b>${escapeHtml(nomeCurto(ev.categoria))}</b></div>
+                ${doFormulario(ev) && ev.outros ? `<div class="painel-social-detalhe" style="white-space:pre-wrap;">↳ ${escapeHtml(ev.outros)}</div>` : ''}
+                ${marcaFormulario(ev)}
               </div>
               <span class="painel-social-pilula ${foiRealizada(ev) ? 'realizada' : 'marcada'}">${e.emoji} ${e.rotulo}</span>
             </div>
@@ -316,7 +368,7 @@ function cardObrigatorias(ano) {
 // ---------- a grade do ano ----------
 
 function cardAno(ano) {
-  const grade = gradeDoAno(state.events, ano, hojeISO());
+  const grade = gradeDoAno(eventosDoPainel(), ano, hojeISO());
   const { mes: mesAberto } = mesOlhado();
   return `
     <div class="rotulo-secao">O ano de ${ano}</div>
@@ -353,7 +405,7 @@ function periodoOlhado() {
   return periodoDecendial(state.relatorioSocialInicio || hojeISO());
 }
 
-function relatorio() { return relatorioDecendial(state.events, periodoOlhado(), hojeISO()); }
+function relatorio() { return relatorioDecendial(eventosDoPainel(), periodoOlhado(), hojeISO()); }
 
 function linhaDoRelatorio(ev, extra, comBotoes) {
   const feita = foiRealizada(ev);
@@ -361,11 +413,12 @@ function linhaDoRelatorio(ev, extra, comBotoes) {
   const diaHora = [`${diaDaSemana(ev.data)}, ${formatDataBR(ev.data).slice(0, 5)}`, ev.horario].filter(Boolean).join(' · ');
   return `
     <div class="member-row painel-social-acao">
-      <div class="member-head" data-action="open-event" data-id="${escapeHtml(ev.id)}">
+      <div class="member-head" ${abrirEvento(ev)}>
         <div class="painel-social-acao-corpo">
           <div class="member-name">${escapeHtml(ev.nome)}</div>
           <div class="painel-social-detalhe">${escapeHtml(diaHora)}${extra ? ' · ' + escapeHtml(extra) : ''}</div>
           ${ev.outros ? `<div class="painel-social-detalhe" style="white-space:pre-wrap;">↳ ${escapeHtml(ev.outros)}</div>` : ''}
+          ${marcaFormulario(ev)}
         </div>
         <span class="painel-social-pilula ${feita ? 'realizada' : 'marcada'}">${e.emoji} ${e.rotulo}</span>
       </div>
@@ -394,6 +447,7 @@ function renderRelatorioDecendial() {
     `${r.semAcao.length} ${r.semAcao.length === 1 ? 'divisão' : 'divisões'} sem ação`].join(' · ');
   return `
     ${avisoDaBusca()}
+    ${cardFormulario()}
     <div class="card">
       <div class="calendario-cabecalho">
         <button class="btn ghost" data-action="relatorio-social-periodo" data-value="-1" aria-label="Período anterior">‹</button>
@@ -840,5 +894,6 @@ export const acoes = {
       : `✅ Ação Social registrada · ${nomeCurto(r.evento.categoria)}`);
   },
   'planejadores-atualizar': async (id, target, action, e) => carregarPlanejadoresDivisoes(),
+  'painel-social-formulario-buscar': async (id, target, action, e) => carregarFormularioSocial(true),
   'relatorio-social-copiar': async (id, target, action, e) => copiarTexto(textoRelatorioDecendial(relatorio())),
 };

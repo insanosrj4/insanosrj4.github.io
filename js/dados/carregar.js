@@ -4,7 +4,7 @@ import { anotarErroPego, api, apiPost } from '../nucleo/api.js';
 import { entraNasDoacoes, escoposEmOrdemDeExibicao, escoposNaOrdemOficial, temDoacoesECaixinha } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
-import { emLotes } from '../nucleo/util.js';
+import { emLotes, mostrarAviso } from '../nucleo/util.js';
 
 // Usado nas telas do organizador. O aviso do erro e o balao que o proprio
 // api() mostra (nucleo/falhas.js) - aqui so recarrega, pra tela voltar ao
@@ -54,6 +54,27 @@ export async function recarregarEventos() {
     state.eventosErro = e.message;
   }
   state.eventosAtualizando = false;
+  render();
+}
+
+// O formulario oficial das Acoes Sociais, so pro Painel Social (04/12/2026).
+// `buscar` = o 🔄 Buscar agora: o Code.gs vai na planilha deles antes de
+// devolver; sem ele, le o que a madrugada ja guardou.
+export async function carregarFormularioSocial(buscar) {
+  if (state.formSocialCarregando || state.formSocialBuscando) return;
+  state[buscar ? 'formSocialBuscando' : 'formSocialCarregando'] = true;
+  state.formSocialErro = null;
+  render();
+  try {
+    const r = await api(buscar ? 'formularioSocialBuscar' : 'formularioSocial');
+    state.formSocial = { acoes: r.acoes || [], desde: r.desde || '', buscadoEm: r.buscadoEm || '' };
+    if (buscar) mostrarAviso(r.novos ? `📋 ${r.novos} ${r.novos === 1 ? 'ação nova' : 'ações novas'} do formulário` : '📋 Formulário buscado · nada novo');
+  } catch (e) {
+    anotarErroPego(e);
+    state.formSocialErro = e.message;
+  }
+  state.formSocialCarregando = false;
+  state.formSocialBuscando = false;
   render();
 }
 

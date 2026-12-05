@@ -423,6 +423,44 @@ add('painel social / salvar edição mantém o que não muda', { ...ps }, async 
   if (a.categoria !== 'oeste' || a.memberIds.join() !== 's3' || a.status !== 'encerrado' || !a.chamada.foraDoRank) throw new Error('ação: divisão/convocados/status errados');
   app.innerHTML = 'ok '.repeat(30);
 });
+// 📋 O formulario oficial (04/12/2026): junta com o app sem repetir.
+const formReg = (id, divisao, dias, tipo) => ({ id, data:daquiA(dias), divisao, social:'Lobo', interna:'Externa', tipo, descricao:'Cesta básica', enviadoEm:'' });
+const formSocial = { desde:daquiA(-20), buscadoEm:'2026-12-05 01:02:03', acoes:[
+  formReg('f1', 'barra', -1, 'Cestas Básicas'),       // junta com a do app (barra, ontem)
+  formReg('f2', 'oeste', -1, 'Ação Emergencial'),     // só no formulário
+] };
+const evApp = (cat, dias) => evSocial(cat, dias, 'encerrado', { id:'app-' + cat });
+add('painel social / com o formulário oficial', { ...ps, roster:rosterSociais, formSocial,
+  events:[evApp('barra', -1), evApp('recreio', -1)] }, (app) => {
+  T.renderAdmin(app);
+  const html = [...elementos.values()].map(el => el.innerHTML || '').join('');
+  if (!html.includes('📋 Também no formulário')) throw new Error('a do app que está no formulário não ganhou a marca');
+  if (!html.includes('📋 Do formulário')) throw new Error('a que só está no formulário não apareceu');
+  if (!html.includes('⚠️ Sem formulário enviado')) throw new Error('a do app sem formulário não ganhou o aviso');
+  if ((html.match(/Cestas Básicas/g) || []).length) throw new Error('a repetida apareceu duas vezes');
+  if (!html.includes('data-action="painel-social-formulario-buscar"')) throw new Error('faltou o Buscar agora');
+});
+add('painel social / formulário buscando', { ...ps, events:[], formSocial, formSocialBuscando:true }, T.renderAdmin);
+add('painel social / formulário com erro', { ...ps, events:[], formSocial:null, formSocialErro:'A planilha do formulário não abriu pelo link' }, T.renderAdmin);
+add('painel social / formulário nunca buscado', { ...ps, events:[], formSocial:{ desde:'2026-12-01', buscadoEm:'', acoes:[] } }, T.renderAdmin);
+add('relatório 10 dias / com o formulário', { ...ps, adminTab:'painel-social-relatorio', relatorioSocialInicio:null, formSocial,
+  events:[evApp('barra', -1)] }, T.renderAdmin);
+add('painel social / juntar com o formulário (as contas)', { ...ps }, async (app) => {
+  const D = await import(url('dominio/painel-social.js'));
+  const hoje = daquiA(0);
+  const j = D.juntarComFormulario([evApp('barra', -1), evApp('recreio', -1), evSocial('taquara', 3, 'ativo', { id:'futura' })], formSocial, hoje);
+  const ids = j.map(e => e.id).sort().join();
+  if (ids !== 'app-barra,app-recreio,form-f2,futura') throw new Error('lista errada: ' + ids);
+  if (!j.find(e => e.id === 'app-barra').formulario) throw new Error('não juntou a da barra');
+  if (!j.find(e => e.id === 'app-recreio').semFormulario) throw new Error('recreio devia avisar sem formulário');
+  if (j.find(e => e.id === 'futura').semFormulario) throw new Error('ação futura não pode avisar');
+  const extra = j.find(e => e.id === 'form-f2');
+  if (extra.status !== 'encerrado' || extra.categoria !== 'oeste' || extra.chamada.dispensaObrigatoriedade !== false) throw new Error('a do formulário veio errada');
+  if (D.juntarComFormulario([evApp('barra', -1)], null, hoje).length !== 1) throw new Error('sem formulário, a lista é a do app');
+  const q = D.quadroDoMes(j, daquiA(-1).slice(0, 7), hoje);
+  if (q.divisoes.find(l => l.escopo.chave === 'oeste').estado !== 'realizada') throw new Error('a do formulário não contou no quadro');
+  app.innerHTML = 'ok '.repeat(30);
+});
 add('painel social / dentro de uma divisão (não existe)', { ...ps, adminEscopo:'barra', events:[] }, T.renderAdmin);
 add('organizador / área ADM (oeste)', { isAdmin:true, adminEscopo:'oeste', organizadorArea:'adm' }, T.renderMenuOrganizador);
 // O card Pretendentes (fichas de admissao, 14/11/2026).

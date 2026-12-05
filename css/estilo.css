@@ -3116,6 +3116,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .painel-social-detalhe { font-size: 12px; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
 .painel-social-acao .member-head { align-items: center; gap: 10px; }
 .painel-social-acao-corpo { min-width: 0; flex: 1; }
+/* O formulario oficial (04/12/2026): o cartao do topo e a marca de cada acao. */
+.painel-social-form-oficial { padding: 10px 14px; }
+.painel-social-form-oficial-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.painel-social-form-oficial-linha .btn { flex: none; padding: 6px 12px; min-height: 0; font-size: 13px; }
+.painel-social-marca { font-weight: 600; }
 .painel-social-botoes { display: flex; gap: 6px; justify-content: flex-end; margin: -2px 0 8px; }
 .painel-social-botoes .btn { padding: 4px 10px; min-height: 0; font-size: 12.5px; }
 .painel-social-pilula {

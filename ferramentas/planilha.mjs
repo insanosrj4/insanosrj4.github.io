@@ -75,6 +75,13 @@ function novaAba(nome, linhasIniciais) {
           return range;
         },
         setValue(v) { return range.setValues([[v]]); },
+        // Na planilha de verdade a linha fica, vazia; aqui some do fim, que
+        // e o que o getLastRow de verdade ve (a ultima linha com conteudo).
+        clearContent() {
+          for (let i = 0; i < altura; i++) { const l = dados[linha - 1 + i]; if (l) for (let j = 0; j < largura; j++) l[coluna - 1 + j] = ''; }
+          while (dados.length > 1 && dados[dados.length - 1].every(v => v === '' || v === undefined)) dados.pop();
+          return range;
+        },
         setFontWeight() { return range; },
         setNumberFormat() { return range; },
         setBackground() { return range; },
@@ -144,7 +151,21 @@ function novoDrive() {
 }
 
 // ---------- o ambiente do Apps Script, só o que o Code.gs toca ------------
-function carregaCodeGs(planilhaFalsa, propriedades, drive = novoDrive()) {
+// O endereco de fora (o formulario oficial das Acoes Sociais): `web.responder(url)`
+// devolve { codigo, texto }; cada pedido fica em `web.pedidos`.
+function novaWeb(responder) {
+  const web = { pedidos: [], responder: responder || (() => ({ codigo: 404, texto: '' })) };
+  web.UrlFetchApp = {
+    fetch(url) {
+      web.pedidos.push(url);
+      const r = web.responder(url);
+      return { getResponseCode: () => r.codigo, getContentText: () => r.texto };
+    },
+  };
+  return web;
+}
+
+function carregaCodeGs(planilhaFalsa, propriedades, drive = novoDrive(), web = novaWeb()) {
   const gatilhos = [];
   const logados = [];
   // Cada addItem do onOpen vira um par [rótulo, nome da função] aqui.
@@ -205,6 +226,7 @@ function carregaCodeGs(planilhaFalsa, propriedades, drive = novoDrive()) {
     },
     ContentService: { createTextOutput: () => ({ setMimeType: () => ({}) }), MimeType: {} },
     DriveApp: drive.DriveApp,
+    UrlFetchApp: web.UrlFetchApp,
     console,
   };
   vm.createContext(contexto);
@@ -2267,7 +2289,8 @@ log('');
 log('=== backup automático: uma cópia por semana, ficam as 8 últimas ===');
 {
   const vivos = (pasta) => pasta.arquivos.filter(f => !f.isTrashed()).map(f => f.nome);
-  const doRegistro = (p) => (p.abas.Registro ? p.abas.Registro.dados.slice(1) : []);
+  // Só as linhas do backup: a madrugada também anota a busca do formulário.
+  const doRegistro = (p) => (p.abas.Registro ? p.abas.Registro.dados.slice(1).filter(l => l[1] === 'Backup da planilha') : []);
 
   // A primeira madrugada: cria a pasta, copia e anota.
   const props = {};
@@ -2323,6 +2346,61 @@ log('=== backup automático: uma cópia por semana, ficam as 8 últimas ===');
   drive.quebrado = false;
   contexto.encerrarEventosVencidos();
   confere('na madrugada seguinte tenta de novo e consegue', props.BACKUP_ULTIMO, daquiA(0));
+}
+
+log('');
+log('=== formulário oficial das Ações Sociais: só RJ4, de 01/12 em diante, sem e-mail ===');
+{
+  const cab = 'Carimbo de data/hora,Endereço de e-mail,Data da Ação ,Regional,Divisão,Nome do Social Responsável ,Ação  Interna ou Externa ,Tipo da ação :,Descrição da Ação ,Data da Ação,Coluna 9,Coluna 10';
+  const linha = (carimbo, data, regional, divisao, social, tipo, desc) =>
+    [carimbo, 'alguem@mail.com', data, regional, divisao, social, 'Externa', tipo, desc, '', '', ''].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',');
+  const csv = [cab,
+    linha('01/12/2026 12:19:36', '29/11', 'Rio de Janeiro 4', 'Gardenia ', 'Lobo', 'Cestas', 'antes de 01/12: fica de fora'),
+    linha('02/12/2026 13:12:19', '02/12', 'Rio de Janeiro 4', 'Gardenia ', 'Lobo', 'Cestas Básicas', 'Uma cesta, com "aspas"\ne duas linhas'),
+    linha('02/12/2026 19:46:29', '15/12', 'Rio de Janeiro 4', 'TAQUARA RJ4', 'Tigre', 'Higiene', 'Lar de senhoras'),
+    linha('03/12/2026 13:35:27', '03/12', 'Rio de Janeiro 4', 'Divisão Oeste-RJ4', 'Bull', 'Ação Emergencial', 'Cesta'),
+    linha('03/12/2026 14:00:00', '03/12', 'Rio de Janeiro 4', 'Ação Regional ', 'Luka', 'Doação de Sangue', 'Hemorio'),
+    linha('03/12/2026 15:00:00', '03/12', 'Rio de Janeiro 4', 'Leste', 'X', 'Cestas', 'a Leste saiu da RJ4'),
+    linha('03/12/2026 16:00:00', '03/12', 'São Paulo 13', 'Centro', 'Y', 'Cestas', 'outra regional'),
+    linha('1/2/2027 10:00:00', '31/12', 'Rio de Janeiro 4', 'Barra da tijuca', 'Costa', 'Natal', 'enviada em janeiro, ação de dezembro'),
+    linha('', '22/01', 'Rio de Janeiro 4', 'Oeste RJ 4', 'Alencar', 'Cestas', 'sem carimbo: é janeiro passado, não o que vem'),
+  ].join('\r\n');
+  const props = { PIN_REGIONAL: '9999' };
+  const p = montaPlanilha([], []);
+  const web = novaWeb((url) => ({ codigo: 200, texto: url.includes('/gviz/') ? csv : 'inteira' }));
+  const { contexto } = carregaCodeGs(p, props, novoDrive(), web);
+  const r = contexto.executarERegistrar('formularioSocialBuscar', { escopo: 'regional', pin: '9999' });
+  confere('sem o PIN do Regional, recusa', [contexto.executarERegistrar('formularioSocialBuscar', { escopo: 'barra', pin: '1' }).ok, web.pedidos.length], [false, 1]);
+  confere('pede ao Google só as linhas da RJ4 (o filtro do gviz)', [web.pedidos.length, /gviz\/tq/.test(web.pedidos[0]), decodeURIComponent(web.pedidos[0]).includes("D = 'Rio de Janeiro 4'")], [1, true, true]);
+  // Sem PIN a guarda recusa; aqui a chamada e direta, pra testar a busca.
+  const r2 = contexto.buscarFormularioSocial();
+  const aba = p.abas.FormularioSocial.dados;
+  confere('guarda só as da RJ4 de 01/12 em diante, com a divisão reconhecida', aba.slice(1).map(l => [l[1], l[2], l[5]]), [
+    ['2026-12-02', 'gardenia', 'Cestas Básicas'], ['2026-12-03', 'oeste', 'Ação Emergencial'], ['2026-12-03', 'regional', 'Doação de Sangue'],
+    ['2026-12-15', 'taquara', 'Higiene'], ['2026-12-31', 'barra', 'Natal']]);
+  confere('o e-mail nunca entra na aba', JSON.stringify(aba).includes('@'), false);
+  confere('a descrição vem inteira (aspas e quebra de linha)', aba[1][6], 'Uma cesta, com "aspas"\ne duas linhas');
+  confere('ação de 31/12 enviada em janeiro fica no ano certo', aba[5][1], '2026-12-31');
+  confere('a Leste fica de fora e é contada', r2.semDivisao, 1);
+  confere('a primeira busca conta tudo como novo; a segunda, nada', [r.ok, r.total, r.novos, r2.novos], [true, 5, 5, 0]);
+  confere('lerFormularioSocial devolve as ações e quando buscou', [contexto.lerFormularioSocial().acoes.length, !!contexto.lerFormularioSocial().buscadoEm], [5, true]);
+
+  // Colunas fora do lugar: o filtro do gviz nao serve, baixa a inteira.
+  const cabTrocado = 'Regional,Carimbo de data/hora,Data da Ação ,Divisão,Nome do Social Responsável ,Ação  Interna ou Externa ,Tipo da ação :,Descrição da Ação ';
+  const inteira = [cabTrocado, '"Rio de Janeiro 4","04/12/2026 10:00:00","04/12","Recreio","Tigre","Externa","Sopão","Sopa"'].join('\n');
+  const web2 = novaWeb((url) => ({ codigo: 200, texto: url.includes('/gviz/') ? cabTrocado : inteira }));
+  const p2 = montaPlanilha([], []);
+  const r3 = carregaCodeGs(p2, {}, novoDrive(), web2).contexto.buscarFormularioSocial();
+  confere('colunas mudaram de lugar: baixa a inteira e acha pelo nome', [web2.pedidos.length, r3.acoes.map(a => [a.divisao, a.tipo])], [2, [['recreio', 'Sopão']]]);
+
+  // Planilha fechada: a madrugada anota o erro e o encerramento segue.
+  const p3 = montaPlanilha([], []);
+  const web3 = novaWeb(() => ({ codigo: 200, texto: '<!DOCTYPE html><html>login</html>' }));
+  const c3 = carregaCodeGs(p3, {}, novoDrive(), web3).contexto;
+  const enc = c3.encerrarEventosVencidos();
+  const reg = p3.abas.Registro.dados.slice(1).filter(l => l[1] === 'Formulário oficial');
+  confere('planilha fechada: o erro vai pro Registro e o encerramento segue', [enc.ok, reg.length, reg[0][2], reg[0][4]], [true, 1, 'Automático', 'Erro']);
+  confere('o menu tem "buscar o formulário oficial agora"', carregaCodeGs(montaPlanilha([], [])).contexto.onOpen === undefined, false);
 }
 
 log('');

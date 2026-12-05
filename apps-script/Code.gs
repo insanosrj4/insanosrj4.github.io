@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-12-04-backup';
+var VERSAO = '2026-12-05-formulario-social';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -395,7 +395,9 @@ var ACOES_PROTEGIDAS = [
   // O Registro: so o Regional le.
   'registro',
   // O liga/desliga do link Atualizar-cadastro (27/11/2026): so o Regional.
-  'cadastroLinkSalvar'
+  'cadastroLinkSalvar',
+  // O formulario oficial das Acoes Sociais (04/12/2026): so o Regional.
+  'formularioSocial', 'formularioSocialBuscar'
 ];
 
 function executar(action, p) {
@@ -507,6 +509,8 @@ function executar(action, p) {
   if (action === 'cadastroLista') return lerCadastroLink();
   if (action === 'cadastroCompletar') return comTrava(function () { return completarCadastroPeloLink(p); });
   if (action === 'cadastroLinkSalvar') return comTrava(function () { return salvarCadastroLink(p); });
+  if (action === 'formularioSocial') return lerFormularioSocial();
+  if (action === 'formularioSocialBuscar') return comTrava(function () { return buscarFormularioSocial(); });
   throw new Error('Acao desconhecida: ' + action);
 }
 
@@ -528,7 +532,7 @@ function executar(action, p) {
 var ACOES_SO_DO_REGIONAL = ['insightSalvar', 'insightRodadaAjustar', 'insightRodadaRemover',
   'insightMembroRemover', 'insightMembroReincluir',
   'funcoesEspeciais', 'funcaoEventoSalvar', 'funcaoEventoStatus', 'funcaoEventoRemover', 'funcaoPresencasSalvar',
-  'funcaoConfigSalvar', 'registro', 'cadastroLinkSalvar'];
+  'funcaoConfigSalvar', 'registro', 'cadastroLinkSalvar', 'formularioSocial', 'formularioSocialBuscar'];
 
 function guardaDaDivisao(action, p) {
   var pin = String(p.pin || '');
@@ -616,7 +620,8 @@ var ROTULOS_REGISTRO = {
   pretendenteSituacao: 'Pretendente: situação', admissaoEnviar: 'Ficha de admissão',
   pretendenteAprovar: 'Pretendente aprovado', pretendenteRemover: 'Pretendente desistiu',
   pretendenteEditar: 'Pretendente: ficha corrigida',
-  cadastroCompletar: 'Carteirinha pelo link', cadastroLinkSalvar: 'Link Atualizar-cadastro'
+  cadastroCompletar: 'Carteirinha pelo link', cadastroLinkSalvar: 'Link Atualizar-cadastro',
+  formularioSocialBuscar: 'Formulário oficial'
 };
 
 // As leituras que, quando falham, entram no Registro como "Erro ao carregar"
@@ -631,7 +636,7 @@ var ROTULOS_LEITURA = {
   estoqueAdm: 'o Estoque ADM', acoesSociais: 'as Ações Sociais', fichaMembro: 'a carteirinha', fichasVarias: 'as carteirinhas',
   aniversarios: 'os aniversários', funcoesEspeciais: 'as Funções especiais', registro: 'o Registro',
   pretendentes: 'as fichas dos pretendentes', pretendentesContagem: 'a contagem da Mesa', fichaCadastro: 'a ficha de cadastro',
-  cadastroLista: 'a lista do Atualizar-cadastro'
+  cadastroLista: 'a lista do Atualizar-cadastro', formularioSocial: 'o formulário oficial'
 };
 var ERROS_LEITURA_POR_DIA = 300;
 
@@ -825,6 +830,7 @@ function detalheDoRegistro(a, p, r, antes) {
     case 'cadastroCompletar':
       x = [antes.nome || p.membroId, r.ok ? ((r.gravados || []).length ? (r.gravados || []).map(function (k) { return ROTULO_CAMPO_CADASTRO[k] || k; }).join(', ') : 'nada novo') : '']; break;
     case 'cadastroLinkSalvar': x = [ehVerdadeiro(p.aberto) ? 'aberto' : 'fechado']; break;
+    case 'formularioSocialBuscar': x = ['buscado agora', r.ok ? detalheDaBuscaDoFormulario(r) : '']; break;
     default: x = [p.id];
   }
   return x.filter(function (v) { return v !== undefined && v !== null && String(v).trim() !== ''; }).join(' · ');
@@ -1583,6 +1589,11 @@ function encerrarEventosVencidos() {
     var b = backupSePreciso();
     Logger.log(b.feito ? 'Backup: ' + b.nome : (b.ok ? 'Backup: ainda nao (ultimo em ' + b.ultimo + ')' : 'Backup falhou: ' + b.erro));
   } catch (e) { Logger.log('Backup falhou: ' + e); }
+  // E o formulario oficial das Acoes Sociais, uma vez por dia (04/12/2026).
+  try {
+    var f = buscarFormularioSocialAutomatico();
+    Logger.log(f.ok ? 'Formulario oficial: ' + detalheDaBuscaDoFormulario(f) : 'Formulario oficial falhou: ' + f.erro);
+  } catch (e) { Logger.log('Formulario oficial falhou: ' + e); }
   return r;
 }
 
@@ -3883,6 +3894,224 @@ function lerMovimentos(divisao, pin) {
   return { ok: true, movimentos: movimentos };
 }
 
+// ---------- FORMULARIO OFICIAL DAS ACOES SOCIAIS (04/12/2026) ----------
+// O clube registra toda Acao Social num formulario do Google, que cai numa
+// planilha de todas as regionais (aberta pelo link). O Social Regional monta
+// o relatorio dele com ela; o Painel Social le daqui so as linhas da RJ4,
+// pra o relatorio do app bater com o da planilha.
+//   - So LE: nada e escrito na planilha deles.
+//   - So a Rio de Janeiro 4, so acoes de FORM_SOCIAL_DESDE em diante, e
+//     SEM o e-mail de quem enviou.
+//   - Guarda na aba FormularioSocial, reescrita inteira a cada busca (a
+//     planilha deles manda: linha corrigida ou apagada la, muda aqui).
+//   - Busca uma vez por dia, no gatilho da madrugada, e no "Buscar agora"
+//     do Painel. Cada busca vira uma linha no Registro.
+//   - Nada do app le esta aba alem do Painel Social: nao conta em rank,
+//     relatorio nem obrigatoriedade.
+// Mexer em endereco de fora pede uma autorizacao a mais: na primeira vez,
+// rodar o "Buscar o formulario oficial agora" (menu da planilha) e aceitar.
+var FORM_SOCIAL_PLANILHA = '1k3GBsA3E8IHTBNByWZz895RLvM0FgyHrgDIKl0szha4';
+var FORM_SOCIAL_GID = '494771071';
+var FORM_SOCIAL_REGIONAL = 'Rio de Janeiro 4';
+var FORM_SOCIAL_DESDE = '2026-12-01';
+var ABA_FORM_SOCIAL = 'FormularioSocial';
+var CAB_FORM_SOCIAL = ['ID', 'Data', 'Divisao', 'Social', 'Interna/Externa', 'Tipo', 'Descricao', 'Enviado em', 'Buscado em'];
+var PROP_FORM_SOCIAL_BUSCA = 'FORM_SOCIAL_BUSCA';
+// As colunas do formulario, achadas pelo nome do cabecalho (o comeco do
+// nome, sem acento e minusculo) - a ordem pode mudar la sem quebrar aqui.
+// O e-mail nao esta na lista: nunca e lido.
+var COLUNAS_FORM_SOCIAL = { enviado: 'carimbo', data: 'data da acao', regional: 'regional', divisao: 'divisao',
+  social: 'nome do social', interna: 'acao interna', tipo: 'tipo da acao', descricao: 'descricao da acao' };
+// A divisao e digitada a mao ("Oeste RJ 4", "Barra da tijuca", "Acao
+// Regional"...): vale o primeiro pedaco que bater. A Leste saiu da RJ4 e
+// fica de fora, como qualquer outro texto que nao bata.
+var DIVISOES_FORM_SOCIAL = [['oeste', 'oeste'], ['barra', 'barra'], ['recreio', 'recreio'], ['curicica', 'curicica'],
+  ['taquara', 'taquara'], ['gardenia', 'gardenia'], ['regional', 'regional'], ['rj4', 'regional'], ['rj 4', 'regional']];
+
+// Um CSV inteiro numa lista de linhas: aspas, aspas dobradas e quebra de
+// linha dentro do campo (a descricao tem varias).
+function lerCsv(texto) {
+  var linhasCsv = [], linha = [], campo = '', aspas = false;
+  texto = String(texto || '').replace(/^\uFEFF/, '');
+  for (var i = 0; i < texto.length; i++) {
+    var c = texto.charAt(i);
+    if (aspas) {
+      if (c === '"') {
+        if (texto.charAt(i + 1) === '"') { campo += '"'; i++; } else aspas = false;
+      } else campo += c;
+    } else if (c === '"') aspas = true;
+    else if (c === ',') { linha.push(campo); campo = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && texto.charAt(i + 1) === '\n') i++;
+      linha.push(campo); linhasCsv.push(linha); linha = []; campo = '';
+    } else campo += c;
+  }
+  if (campo || linha.length) { linha.push(campo); linhasCsv.push(linha); }
+  return linhasCsv;
+}
+
+// { enviado: 0, data: 2, ... } a partir do cabecalho, ou null se faltar uma.
+function colunasDoFormulario(cabecalho) {
+  var nomes = (cabecalho || []).map(function (h) { return chaveDoItem(String(h || '').replace(/[:?]/g, '')); });
+  var cols = {};
+  for (var k in COLUNAS_FORM_SOCIAL) {
+    var i = -1;
+    for (var j = 0; j < nomes.length; j++) { if (nomes[j].indexOf(COLUNAS_FORM_SOCIAL[k]) === 0) { i = j; break; } }
+    if (i === -1) return null;
+    cols[k] = i;
+  }
+  return cols;
+}
+
+function divisaoDoFormulario(texto) {
+  var t = chaveDoItem(texto);
+  for (var i = 0; i < DIVISOES_FORM_SOCIAL.length; i++) {
+    if (t.indexOf(DIVISOES_FORM_SOCIAL[i][0]) !== -1) return DIVISOES_FORM_SOCIAL[i][1];
+  }
+  return '';
+}
+
+function isoValido(a, m, d) {
+  var dt = new Date(a, m - 1, d);
+  if (dt.getFullYear() !== a || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
+  return a + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d;
+}
+
+// O carimbo vem de dois jeitos: '01/12/2026 12:19:36' (dia/mes, com zero) e
+// '1/22/2026 16:05:12' (mes/dia, sem zero). Devolve 'aaaa-mm-dd' ou ''.
+function carimboDoFormulario(texto) {
+  var m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(texto || ''));
+  if (!m) return '';
+  var a = Number(m[1]), b = Number(m[2]), ano = Number(m[3]);
+  if (b > 12) return isoValido(ano, a, b);
+  return a > 12 || m[1].length === 2 ? isoValido(ano, b, a) : isoValido(ano, a, b);
+}
+
+// A data da acao vem sem o ano ('29/11'), as vezes com ('29/11/2026'). Sem
+// ano, vale o que deixa a acao mais perto de quando o formulario foi
+// enviado (uma acao de 30/12 enviada em janeiro e do ano anterior) - mas
+// nunca mais de FORM_SOCIAL_FUTURO dias depois dele: o formulario e de acao
+// feita ou quase. Sem carimbo (o gviz apaga os do formato americano), a
+// referencia e hoje, e um '22/01' antigo nao vira janeiro do ano que vem.
+var FORM_SOCIAL_FUTURO = 31;
+function dataDoFormulario(texto, referencia) {
+  var m = /(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?:\s*[\/.\-]\s*(\d{2,4}))?/.exec(String(texto || ''));
+  if (!m) return referencia;
+  var d = Number(m[1]), mes = Number(m[2]);
+  if (m[3]) return isoValido(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), mes, d);
+  var anoRef = Number(referencia.slice(0, 4));
+  var melhor = '', distancia = Infinity;
+  [anoRef - 1, anoRef, anoRef + 1].forEach(function (ano) {
+    var iso = isoValido(ano, mes, d);
+    if (!iso || diasEntreDatas(referencia, iso) > FORM_SOCIAL_FUTURO) return;
+    var dist = Math.abs(diasEntreDatas(referencia, iso));
+    if (dist < distancia) { melhor = iso; distancia = dist; }
+  });
+  return melhor;
+}
+
+function baixarCsv(url) {
+  var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+  var texto = resp.getContentText('UTF-8');
+  if (resp.getResponseCode() !== 200 || /^\s*</.test(texto)) {
+    throw new Error('A planilha do formulário não abriu pelo link (código ' + resp.getResponseCode() + ') - pode ter sido fechada');
+  }
+  return lerCsv(texto);
+}
+
+// As linhas da planilha deles. Primeiro pede ao Google so as da RJ4 (uns
+// 30 KB, em vez dos 11 MB da planilha inteira); se as colunas mudaram de
+// lugar, baixa tudo e filtra aqui.
+function linhasDoFormulario() {
+  var base = 'https://docs.google.com/spreadsheets/d/' + FORM_SOCIAL_PLANILHA;
+  var filtradas = baixarCsv(base + '/gviz/tq?tqx=out:csv&gid=' + FORM_SOCIAL_GID
+    + '&tq=' + encodeURIComponent("select * where D = '" + FORM_SOCIAL_REGIONAL + "'"));
+  var cols = colunasDoFormulario(filtradas[0]);
+  if (cols && cols.regional === 3) return { linhas: filtradas.slice(1), cols: cols };
+  var todas = baixarCsv(base + '/export?format=csv&gid=' + FORM_SOCIAL_GID);
+  cols = colunasDoFormulario(todas[0]);
+  if (!cols) throw new Error('O formulário mudou: não achei as colunas de sempre (data, regional, divisão, tipo, descrição)');
+  return { linhas: todas.slice(1), cols: cols };
+}
+
+// Busca, filtra e regrava a aba. Lanca se nao der.
+function buscarFormularioSocial() {
+  var lido = linhasDoFormulario();
+  var c = lido.cols;
+  var hoje = Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd');
+  var quando = quandoAgoraRegistro();
+  var regional = chaveDoItem(FORM_SOCIAL_REGIONAL);
+  var novas = [], semDivisao = 0, vistos = {};
+  lido.linhas.forEach(function (l) {
+    if (chaveDoItem(l[c.regional] || '') !== regional) return;
+    var enviadoEm = String(l[c.enviado] || '').trim();
+    var data = dataDoFormulario(l[c.data], carimboDoFormulario(enviadoEm) || hoje);
+    if (!data || data < FORM_SOCIAL_DESDE) return;
+    var divisao = divisaoDoFormulario(l[c.divisao]);
+    if (!divisao) { semDivisao++; return; }
+    var id = [enviadoEm, divisao, data, linhaCurta(l[c.social], 60)].join('|');
+    if (vistos[id]) id += '|' + novas.length;
+    vistos[id] = true;
+    novas.push([id, data, divisao, linhaCurta(l[c.social], 60), linhaCurta(l[c.interna], 40), linhaCurta(l[c.tipo], 120),
+      String(l[c.descricao] || '').replace(/\r\n/g, '\n').trim().slice(0, 1500), enviadoEm, quando]);
+  });
+  novas.sort(function (a, b) { return a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0; });
+
+  var s = aba(ABA_FORM_SOCIAL, CAB_FORM_SOCIAL);
+  var antes = {};
+  linhas(s).forEach(function (l) { if (l[0]) antes[String(l[0])] = true; });
+  var novos = novas.filter(function (l) { return !antes[l[0]]; }).length;
+  if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, CAB_FORM_SOCIAL.length).clearContent();
+  if (novas.length) {
+    var range = s.getRange(2, 1, novas.length, CAB_FORM_SOCIAL.length);
+    range.setNumberFormat('@');
+    range.setValues(novas);
+  }
+  PropertiesService.getScriptProperties().setProperty(PROP_FORM_SOCIAL_BUSCA, quando);
+  var r = lerFormularioSocial();
+  r.total = novas.length;
+  r.novos = novos;
+  r.semDivisao = semDivisao;
+  return r;
+}
+
+function detalheDaBuscaDoFormulario(r) {
+  return [r.total + (r.total === 1 ? ' ação' : ' ações') + ' da RJ4 desde ' + formatarDataBR(FORM_SOCIAL_DESDE),
+    r.novos ? r.novos + (r.novos === 1 ? ' nova' : ' novas') : 'nada novo',
+    r.semDivisao ? r.semDivisao + ' sem divisão da RJ4 (ficaram de fora)' : ''].filter(function (x) { return x; }).join(' · ');
+}
+
+// A da madrugada: nunca lanca, e anota no Registro (certo ou errado).
+function buscarFormularioSocialAutomatico() {
+  var r;
+  try { r = comTrava(buscarFormularioSocial); } catch (e) { r = { ok: false, erro: String(e && e.message || e) }; }
+  try {
+    gravarNoRegistro([quandoAgoraRegistro(), 'Formulário oficial', 'Automático', r.ok ? detalheDaBuscaDoFormulario(r) : 'não foi buscado',
+      r.ok ? 'OK' : 'Erro', r.ok ? '' : r.erro, '']);
+  } catch (e) { Logger.log('Registro falhou: ' + e); }
+  return r;
+}
+
+// O que o Painel Social le: as acoes guardadas e quando foi a ultima busca.
+function lerFormularioSocial() {
+  var s = planilha().getSheetByName(ABA_FORM_SOCIAL);
+  var acoes = s ? linhas(s).filter(function (l) { return l[0]; }).map(function (l) {
+    return { id: String(l[0]), data: formatarData(l[1]), divisao: String(l[2] || ''), social: String(l[3] || ''),
+      interna: String(l[4] || ''), tipo: String(l[5] || ''), descricao: String(l[6] || ''), enviadoEm: String(l[7] || '') };
+  }) : [];
+  return { ok: true, acoes: acoes, desde: FORM_SOCIAL_DESDE,
+    buscadoEm: PropertiesService.getScriptProperties().getProperty(PROP_FORM_SOCIAL_BUSCA) || '' };
+}
+
+// Pelo menu da planilha: busca na hora (e, na primeira vez, e o que pede a
+// autorizacao pra acessar o endereco de fora).
+function buscarFormularioSocialManual() {
+  var r = buscarFormularioSocialAutomatico();
+  SpreadsheetApp.getUi().alert(r.ok
+    ? 'Formulário oficial buscado: ' + detalheDaBuscaDoFormulario(r) + '.'
+    : 'O formulário não foi buscado.\n\nMotivo: ' + r.erro);
+}
+
 // ---------- BACKUP AUTOMATICO (04/12/2026) ----------
 // A planilha e o unico lugar onde estao os dados do clube, e ninguem mais
 // olha pra ela: se algo apagar ou estragar dados, pode passar semanas sem
@@ -3995,6 +4224,7 @@ function onOpen() {
     .addItem('Encerrar eventos vencidos agora', 'encerrarEventosVencidosManual')
     .addItem('Ligar o encerramento automatico', 'instalarGatilhoDeEncerramentoManual')
     .addItem('Fazer backup agora', 'fazerBackupManual')
+    .addItem('Buscar o formulario oficial agora', 'buscarFormularioSocialManual')
     .addToUi();
 }
 
