@@ -90,13 +90,17 @@ export function montarRelatorioIndividual(dados, inicio, fim) {
 
   const insight = dados.insight || {};
   let blocoInsight = null;
-  if (insight.elegivel) {
-    const rodadas = (insight.rodadas || [])
-      .filter(r => noPeriodo(r.data, inicio, fim))
+  // Quem chegou ao grau VIII nao faz mais Insight (regra do clube,
+  // 07/12/2026), mas o que ele fez antes continua aparecendo - so quando
+  // tem rodada no periodo, senao nao ha o que mostrar.
+  const rodadasNoPeriodo = (insight.rodadas || []).filter(r => noPeriodo(r.data, inicio, fim));
+  if (insight.elegivel || (insight.saiuPeloGrau && rodadasNoPeriodo.length)) {
+    const rodadas = rodadasNoPeriodo
       .slice()
       .sort((a, b) => (a.data || '').localeCompare(b.data || ''));
     const fez = rodadas.filter(r => r.fez).length;
     blocoInsight = {
+      saiuPeloGrau: !insight.elegivel && !!insight.saiuPeloGrau,
       rodadas: rodadas.length,
       fez,
       naoFez: rodadas.length - fez,
@@ -163,6 +167,7 @@ export function textoRelatorioIndividual(r, inicio, fim) {
     linhas.push('', '💡 INSIGHT', r.insight.rodadas
       ? `📊 ${pctTexto(r.insight.percentual)} (fez ${r.insight.fez} de ${r.insight.rodadas} ${r.insight.rodadas === 1 ? 'rodada' : 'rodadas'})`
       : 'Nenhuma rodada nesse período.');
+    if (r.insight.saiuPeloGrau) linhas.push('Não faz mais Insight (grau VIII pra cima).');
   }
   if (!r.divisao && !r.regional && !r.insight) {
     linhas.push('', 'Nenhum evento encerrado nem rodada de Insight nesse período.');

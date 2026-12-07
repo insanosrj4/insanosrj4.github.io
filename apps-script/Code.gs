@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-12-05-formulario-social';
+var VERSAO = '2026-12-07-insight-grau';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -4246,6 +4246,17 @@ function formatarDataBR(iso) {
 // regional). Nem todo mundo participa - quem foi removido entra em
 // InsightExcluidos; por padrao (sem linha la) todo membro de divisao
 // participa, entao um membro novo ja cai na lista sem passo nenhum.
+//
+// Regra do clube (07/12/2026): quem chega ao grau VIII nao faz mais
+// Insight. So os graus IX e X fazem. Mudou o grau no cadastro, ele sai das
+// rodadas NOVAS - as antigas ficam como estao (cada rodada guarda a propria
+// lista), entao o historico dele continua. Grau em branco continua
+// participando: e cadastro incompleto, nao uma promocao.
+var GRAUS_DO_INSIGHT = ['IX', 'X'];
+function grauFazInsight(grau) {
+  var g = String(grau || '').trim().toUpperCase();
+  return !g || GRAUS_DO_INSIGHT.indexOf(g) !== -1;
+}
 
 function membrosElegiveisInsight() {
   var excluidos = {};
@@ -4255,7 +4266,7 @@ function membrosElegiveisInsight() {
   var nomeRegional = ESCOPOS_NOME.regional;
   // Afastado nao entra em rodada nova; volta sozinho no Retorno.
   return lerMembros().filter(function (m) {
-    return m.divisao !== nomeRegional && !excluidos[m.id] && m.situacao !== 'afastado';
+    return m.divisao !== nomeRegional && !excluidos[m.id] && m.situacao !== 'afastado' && grauFazInsight(m.grau);
   });
 }
 
@@ -4435,7 +4446,10 @@ function calcularEstatisticasInsights() {
   var nomeRegional = ESCOPOS_NOME.regional;
   // Afastado fica fora da lista de marcacao e do rank enquanto durar - a
   // mesma regra de membrosElegiveisInsight. O historico dele nao muda.
-  var membrosAtuais = lerMembros().filter(function (m) { return m.divisao !== nomeRegional && m.situacao !== 'afastado'; });
+  // E o grau VIII pra cima tambem (grauFazInsight): sai da lista e do rank,
+  // mas as rodadas antigas dele continuam somando na divisao.
+  var todosMembros = lerMembros();
+  var membrosAtuais = todosMembros.filter(function (m) { return m.divisao !== nomeRegional && m.situacao !== 'afastado' && grauFazInsight(m.grau); });
   var excluidos = {};
   linhas(aba(ABA_INSIGHT_EXCLUIDOS, CAB_INSIGHT_EXCLUIDOS)).forEach(function (l) {
     if (l[0]) excluidos[String(l[0])] = { nome: String(l[1] || '') };
@@ -4492,7 +4506,11 @@ function calcularEstatisticasInsights() {
     };
   });
 
-  var excluidosLista = Object.keys(excluidos).map(function (id) {
+  // Quem foi removido a mao e depois subiu pro VIII nao aparece mais em
+  // "Fora do Insight": o "Voltar a participar" nao traria ele de volta.
+  var subiuDeGrau = {};
+  todosMembros.forEach(function (m) { if (!grauFazInsight(m.grau)) subiuDeGrau[m.id] = true; });
+  var excluidosLista = Object.keys(excluidos).filter(function (id) { return !subiuDeGrau[id]; }).map(function (id) {
     var m = membrosAtuais.filter(function (x) { return x.id === id; })[0];
     return { id: id, nome: m ? m.nome : excluidos[id].nome, divisao: m ? m.divisao : '' };
   });
@@ -4583,7 +4601,13 @@ function dadosDoRelatorioIndividual(t, membro) {
   return {
     membro: membro,
     eventos: eventos,
-    insight: { elegivel: membro.divisao !== ESCOPOS_NOME.regional && !t.excluidos[membro.id], rodadas: rodadas }
+    // saiuPeloGrau: chegou ao VIII e nao faz mais Insight, mas o app ainda
+    // mostra as rodadas de antes (o historico dele fica).
+    insight: {
+      elegivel: membro.divisao !== ESCOPOS_NOME.regional && !t.excluidos[membro.id] && grauFazInsight(membro.grau),
+      saiuPeloGrau: membro.divisao !== ESCOPOS_NOME.regional && !grauFazInsight(membro.grau),
+      rodadas: rodadas
+    }
   };
 }
 

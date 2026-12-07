@@ -651,6 +651,40 @@ log('=== Rank de Insights: os números de cada divisão ===');
 }
 
 log('');
+log('=== Insight: grau VIII pra cima não faz mais (regra do clube, 07/12/2026) ===');
+{
+  const p = montaPlanilha([], []);
+  p.abas.Membros = novaAba('Membros', [['ID', 'Nome', 'Grau', 'Divisao', 'Funcoes', 'Cargo'],
+    ['x1', 'Dez', 'X', 'Barra - RJ4', '', ''], ['x2', 'Nove', 'IX', 'Barra - RJ4', '', ''],
+    ['x3', 'Oito', 'VIII', 'Barra - RJ4', '', ''], ['x4', 'Sete', 'VII', 'Oeste - RJ4', '', ''],
+    ['x5', 'Seis', 'VI', 'Oeste - RJ4', '', 'Social'], ['x6', 'SemGrau', '', 'Oeste - RJ4', '', '']]);
+  // Uma rodada antiga, de quando o Oito ainda era IX.
+  p.abas.InsightRodadas = novaAba('InsightRodadas', [['ID', 'Data', 'Criado em'], ['r1', '2026-11-01', '']]);
+  p.abas.InsightPresencas = novaAba('InsightPresencas', [['ID Rodada', 'ID Membro', 'Membro', 'Divisao', 'Fez'],
+    ['r1', 'x1', 'Dez', 'Barra - RJ4', 'Sim'], ['r1', 'x3', 'Oito', 'Barra - RJ4', 'Sim']]);
+  // O Oito tinha sido tirado a mao antes de subir: nao aparece mais em "Fora do Insight".
+  p.abas.InsightExcluidos = novaAba('InsightExcluidos', [['ID Membro', 'Nome', 'Removido em'], ['x3', 'Oito', '']]);
+  const { contexto } = carregaCodeGs(p, { PIN_REGIONAL: '0418' });
+  const reg = { escopo: 'regional', pin: '0418' };
+
+  const est = contexto.executar('insightEstatisticas', {});
+  confere('na lista e no rank, só IX, X e grau em branco', est.membros.map(m => m.id).sort(), ['x1', 'x2', 'x6']);
+  confere('quem subiu de grau sai de "Fora do Insight"', est.excluidos.map(m => m.id), []);
+  const barra = est.divisoes.find(d => d.chave === 'barra');
+  confere('a rodada antiga dele continua somando na divisão', [barra.fez, barra.marcacoes], [2, 2]);
+
+  const nova = contexto.executar('insightSalvar', { ...reg, marcacoes: JSON.stringify({ x1: true }) });
+  const daNova = p.abas.InsightPresencas.dados.filter(l => l[0] === nova.id).map(l => l[1]).sort();
+  confere('a rodada nova nasce só com IX, X e grau em branco', daNova, ['x1', 'x2', 'x6']);
+  confere('e a antiga fica como estava', p.abas.InsightPresencas.dados.filter(l => l[0] === 'r1').map(l => l[1]), ['x1', 'x3']);
+
+  const oito = contexto.executar('relatorioIndividual', { membroId: 'x3' });
+  confere('no Relatório individual: fora, mas com o histórico', [oito.insight.elegivel, oito.insight.saiuPeloGrau, oito.insight.rodadas.length], [false, true, 1]);
+  const nove = contexto.executar('relatorioIndividual', { membroId: 'x2' });
+  confere('o IX continua participando', [nove.insight.elegivel, nove.insight.saiuPeloGrau], [true, false]);
+}
+
+log('');
 log('=== Insight: ajustar a data de uma rodada ===');
 {
   const p = montaPlanilha([], []);
@@ -724,12 +758,14 @@ log('=== relatório individual: o que o Code.gs devolve de um integrante ===');
   confere('a categoria vem junto (divisão x Regional)', r.eventos.map(e => e.categoria), ['barra', 'barra', 'barra', 'regional']);
   confere('o tipo vem junto', r.eventos.find(e => e.id === 'e5').tipo, 'Reunião');
   confere('o cadastro dele vem junto', [r.membro.nome, r.membro.cargo, r.membro.funcoes], ['Costa', 'Diretor', ['caveira']]);
-  confere('Insight: participa, e as rodadas dele', [r.insight.elegivel, r.insight.rodadas.map(x => x.fez)], [true, [true, false]]);
+  // Costa e grau VI: nao faz mais Insight, mas as rodadas de antes vem junto.
+  confere('Insight: grau VI não participa, mas as rodadas dele ficam', [r.insight.elegivel, r.insight.saiuPeloGrau, r.insight.rodadas.map(x => x.fez)], [false, true, [true, false]]);
 
   const excluido = contexto.executar('relatorioIndividual', { membroId: 'm2' });
   confere('removido do Insight não é elegível', excluido.insight.elegivel, false);
   const regional = contexto.executar('relatorioIndividual', { membroId: 'm3' });
   confere('integrante do Regional não faz Insight', regional.insight.elegivel, false);
+  confere('e o do Regional não conta como "saiu pelo grau"', regional.insight.saiuPeloGrau, false);
   confere('integrante que não existe é recusado', contexto.executar('relatorioIndividual', { membroId: 'zz' }).ok, false);
 
   // Varios de uma vez (o "Exportar varios em PDF"): cada um tem que sair
@@ -1229,7 +1265,7 @@ log('=== entrada/saída: afastamento, retorno e desligamento ===');
   ]);
   // A aba como esta hoje na planilha: 6 colunas, sem Situacao nem Entrada.
   p.abas.Membros = novaAba('Membros', [['ID', 'Nome', 'Grau', 'Divisao', 'Funcoes', 'Cargo'],
-    ['m1', 'Costa', 'VI', 'Barra - RJ4', '', 'Diretor'], ['m2', 'Bull', 'X', 'Barra - RJ4', '', ''],
+    ['m1', 'Costa', 'IX', 'Barra - RJ4', '', ''], ['m2', 'Bull', 'X', 'Barra - RJ4', '', ''],
     ['o9', 'Fabiano', 'IX', 'Oeste - RJ4', '', '']]);
   const PINS = { PIN_REGIONAL: '0418', PIN_BARRA: '1801', PIN_OESTE: '1802' };
   const { contexto } = carregaCodeGs(p, PINS);
@@ -1254,7 +1290,7 @@ log('=== entrada/saída: afastamento, retorno e desligamento ===');
   confere('o afastado aparece assim no cadastro', [membro('m1').situacao, membro('m1').situacaoDesde], ['afastado', '2026-10-10']);
   confere('sai do evento aberto, fica no encerrado', presencasDe('m1'), ['velho']);
   // Editar pelo formulario (nome/grau) nao pode desfazer o afastamento.
-  contexto.executar('membroSalvar', { ...barra, id: 'm1', nome: 'Costa Jr', grau: 'VI', divisao: 'Barra - RJ4', cargo: 'Diretor' });
+  contexto.executar('membroSalvar', { ...barra, id: 'm1', nome: 'Costa Jr', grau: 'IX', divisao: 'Barra - RJ4', cargo: '' });
   confere('editar o cadastro não tira o afastamento', [membro('m1').nome, membro('m1').situacao], ['Costa Jr', 'afastado']);
   let erro = null;
   try { mover({ membroId: 'm1', tipo: 'afastamento' }); } catch (e) { erro = e.message; }

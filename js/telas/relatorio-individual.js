@@ -281,6 +281,7 @@ function blocoInsight(ins) {
         { label: 'Não fez', value: ins.naoFez, cor: 'var(--status-infracional)' },
       ], ins.percentual === null ? '—' : ins.percentual + '%', 'fez', 150)}
       <div class="info-line" style="padding:8px 0 0; color:var(--text-muted); font-size:12.5px;">Fez ${ins.fez} de ${ins.rodadas} ${ins.rodadas === 1 ? 'rodada' : 'rodadas'}</div>
+      ${ins.saiuPeloGrau ? '<div class="info-line" style="padding:4px 0 0; color:var(--text-muted); font-size:12.5px;">Não faz mais Insight (grau VIII pra cima). Estas são as rodadas de antes.</div>' : ''}
       ${renderSparklineTendencia(ins.evolucao)}
     </div>
   `;

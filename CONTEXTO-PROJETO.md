@@ -541,6 +541,16 @@ acumulável e sem hierarquia; cargo é um só por pessoa e tem ordem.
 de divisão (o Regional fica de fora: quem faz insight é a base). Por padrão
 todo membro participa; quem for removido entra em `InsightExcluidos`.
 
+- **Só os graus IX e X fazem Insight** (regra do clube, 07/12/2026). Mudar
+  o grau no cadastro pra VIII ou acima tira o irmão das rodadas **novas**,
+  da lista de marcação e do Rank de Insights (`grauFazInsight`, no
+  `Code.gs`). As rodadas antigas continuam com ele (cada rodada guarda a
+  própria lista) e seguem somando na divisão. No Relatório individual, as
+  rodadas de antes aparecem com "Não faz mais Insight (grau VIII pra
+  cima)" (`saiuPeloGrau`). Grau em branco continua participando. Afastado
+  e Regional continuam fora como antes. **Precisa do Code.gs
+  `2026-12-07-insight-grau`.**
+
 - **✏️ Ajustar uma rodada** corrige quem fez, quem está na rodada e, desde
   02/12/2026, a **data** (campo "📅 Data da rodada" no topo do painel, já
   com a data atual; nunca no futuro). A data só vai pra planilha se mudou
