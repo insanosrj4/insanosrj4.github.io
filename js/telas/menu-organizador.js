@@ -11,9 +11,9 @@
 
 import { eventosProximos, semResposta } from '../dominio/pendencias.js';
 import { alertasHonrarias, textoPrazoHonraria } from '../dominio/honrarias.js';
-import { carregarAniversarios, carregarTextosChamada, loadPresencasProximas } from '../dados/carregar.js';
+import { carregarAniversarios, carregarPainelSocial, carregarTextosChamada, loadPresencasProximas } from '../dados/carregar.js';
 import { aniversariosProximos } from '../dominio/carteirinha.js';
-import { obrigatoriasParaAvisar, textoPrazoObrigatoria } from '../dominio/painel-social.js';
+import { juntarComCaderno, obrigatoriasParaAvisar, textoPrazoObrigatoria } from '../dominio/painel-social.js';
 import { escopoPorChave, temDoacoesECaixinha } from '../nucleo/config.js';
 import { TIPOS_OBRIGATORIOS, obrigatoriedadesDoMes, rotuloTipo, textoCobrancaObrigatoriedades, textoDiasRestantes, textoEventoMarcado, textoFaltam } from '../dominio/obrigatoriedades.js';
 import { copiarTexto, diaDaSemana, formatDataBR, hojeISO, quando } from '../nucleo/util.js';
@@ -284,7 +284,7 @@ function avisosDoMural() {
   const aniversarios = aniversariosProximos(lista, hojeISO(), 7).map(a => ({
     tipo:'aniversario', prioridade:a.dias === 0 ? 1 : 2, ordem:String(a.dias).padStart(4, '0') + '|' + a.nome, dados:a,
   }));
-  const obrigatorias = state.adminEscopo !== 'regional' ? [] : obrigatoriasParaAvisar(state.events, hojeISO()).map(o => ({
+  const obrigatorias = state.adminEscopo !== 'regional' ? [] : obrigatoriasParaAvisar(juntarComCaderno(state.events, state.painelRegistros, hojeISO()), hojeISO()).map(o => ({
     tipo:'obrigatoria', prioridade:o.urgente ? 0 : 1, ordem:String(o.dias + 1000).padStart(4, '0'), dados:o,
   }));
   return eventos.concat(obrigatorias, graus, honrarias, aniversarios).sort((a, b) => a.prioridade - b.prioridade || a.ordem.localeCompare(b.ordem));
@@ -376,6 +376,7 @@ export async function entrarNoMenuOrganizador(naRaiz = false) {
   render();
   carregarTextosChamada();
   carregarAniversarios();
+  if (state.adminEscopo === 'regional') carregarPainelSocial();
   return loadPresencasProximas(eventosProximos(state.adminEscopo).map(x => x.ev));
 }
 

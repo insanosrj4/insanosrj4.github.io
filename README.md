@@ -71,7 +71,7 @@ Quatro testes que rodam offline, sem tocar na planilha:
 
     py ferramentas/estrutura.py     # imports, camadas, sintaxe, ações
     node ferramentas/regras.mjs     # regras do clube: hierarquia, chamada, cobrança
-    node ferramentas/telas.mjs      # desenha as 424 telas e abas
+    node ferramentas/telas.mjs      # desenha as 419 telas e abas
     node ferramentas/planilha.mjs   # o Code.gs contra uma planilha de mentira
 
 Mexeu em `index.html`, `ficha.html`, `mesa.html` ou `cadastro.html`? Rode antes

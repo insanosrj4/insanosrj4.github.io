@@ -345,82 +345,71 @@ const planos = { barra:{ agenda:[{ id:'p1', mes:daquiA(0).slice(0, 7), acao:'Aga
   { id:'p2', mes:daquiA(0).slice(0, 7), acao:'Sopão', emoji:'🍲', situacao:'ideia' }] }, oeste:{ agenda:[] }, recreio:{ erro:'A conexao demorou demais' } };
 add('planejadores / com planos', { ...ps, adminTab:'painel-social-planejadores', planejadoresDados:planos, events:[evSocial('barra', 0, 'ativo')] }, T.renderAdmin);
 add('planejadores / buscando', { ...ps, adminTab:'painel-social-planejadores', planejadoresDados:null, planejadoresCarregando:true, events:[] }, T.renderAdmin);
-// ➕ Registrar Acao Social: o formulario aberto, vazio e preenchido.
-const psForm = (extra) => ({ oQue:'acao', categoria:'', nome:'', detalhes:'', data:'', horario:'', local:'', convocar:'divisao', situacao:'marcada', convocados:[], erro:'', ...extra });
-// 📊 A reuniao dos sociais: o formulario, o calendario e o relatorio de 10 dias.
+// ➕ Registrar no caderno do Painel (07/12/2026): o formulario aberto, vazio e preenchido.
+const psForm = (extra) => ({ oQue:'acao', categoria:'', nome:'', detalhes:'', data:'', horario:'', local:'', situacao:'marcada', erro:'', ...extra });
 const rosterSociais = [
   { id:'s0', nome:'Almeida', grau:'V',  cargo:'Social Regional', divisao:'Regional RJ4' },
   { id:'s1', nome:'Costa',   grau:'VI', cargo:'Social',          divisao:'Barra - RJ4' },
-  { id:'s2', nome:'Tigre',   grau:'VI', cargo:'Social',          divisao:'Recreio - RJ4' },
-  { id:'s3', nome:'Bull',    grau:'VI', cargo:'Diretor',         divisao:'Oeste - RJ4' },
 ];
-const evReuniao = evSocial('regional', 2, 'ativo', { id:'ps-reuniao', nome:'Reunião dos Sociais', tipo:'Reunião', outros:'Planejar o Natal',
-  memberIds:['s0','s1','s2'], chamada:{ reuniaoSociais:true, foraDoRank:true, dispensaObrigatoriedade:false, pes:[] } });
-add('painel social / registrar reunião (todos marcados)', { ...ps, events:[], roster:rosterSociais,
-  painelSocialForm:psForm({ oQue:'reuniao', convocados:['s0','s1','s2'], data:'20/11/2026' }) }, T.renderAdmin);
-add('painel social / registrar reunião (com erro)', { ...ps, events:[], roster:rosterSociais,
-  painelSocialForm:psForm({ oQue:'reuniao', convocados:[], erro:'Marque pelo menos um social pra convocar.' }) }, T.renderAdmin);
-add('painel social / registrar reunião (ninguém com cargo)', { ...ps, events:[], roster:[],
-  painelSocialForm:psForm({ oQue:'reuniao' }) }, T.renderAdmin);
-add('painel social / calendário com reunião', { ...ps, roster:rosterSociais, events:[evSocial('barra', 2, 'ativo'), evReuniao] }, T.renderAdmin);
-// 📝 A ATA da reuniao (18/11/2026): o Regional escreve; o resto so le.
-const evComAta = { ...evReuniao, chamada:{ ...evReuniao.chamada, ata:'Presentes: todos. Natal dia 20/12.' } };
-add('evento / reunião dos sociais com ATA (Regional)', { ...ps, roster:rosterSociais, events:[evComAta], currentEventId:'ps-reuniao' }, (app) => {
-  T.renderEvent(app);
-  if (!app.innerHTML.includes('id="ata-texto"')) throw new Error('faltou a caixa da ATA');
-  if (!app.innerHTML.includes('Natal dia 20/12')) throw new Error('a ATA salva nao veio na caixa');
-});
-add('evento / reunião dos sociais com ATA (integrante)', { roster:rosterSociais, events:[evComAta], currentEventId:'ps-reuniao', isAdmin:false, adminEscopo:null }, (app) => {
-  T.renderEvent(app);
-  if (app.innerHTML.includes('id="ata-texto"')) throw new Error('integrante nao escreve a ATA');
-  if (!app.innerHTML.includes('Natal dia 20/12')) throw new Error('integrante nao leu a ATA');
-});
-add('evento / reunião sem ATA (integrante)', { roster:rosterSociais, events:[evReuniao], currentEventId:'ps-reuniao', isAdmin:false, adminEscopo:null }, (app) => {
-  T.renderEvent(app);
-  if (app.innerHTML.includes('ATA da reuni')) throw new Error('caixa vazia apareceu pro integrante');
-});
-add('painel social / relatório 10 dias com reunião', { ...ps, adminTab:'painel-social-relatorio', relatorioSocialInicio:null,
-  roster:rosterSociais, events:[evReuniao] }, T.renderAdmin);
-add('painel social / registrar (vazio)', { ...ps, events:[], painelSocialForm:psForm() }, T.renderAdmin);
-add('painel social / registrar (barra, marcada, divisão inteira)', { ...ps, events:[], painelSocialForm:psForm({ categoria:'barra', nome:'Sopão', data:'20/11/2026' }) }, T.renderAdmin);
-add('painel social / registrar (já aconteceu, com erro)', { ...ps, events:[], painelSocialForm:psForm({ categoria:'regional', situacao:'realizada', erro:'A data precisa estar completa (dd/mm/aaaa).' }) }, T.renderAdmin);
-add('painel social / registrar (salvando)', { ...ps, events:[], painelSocialSalvando:true, painelSocialForm:psForm({ categoria:'oeste' }) }, T.renderAdmin);
-// ✏️ Editar e 🗑️ Excluir (04/12/2026): so no que nasceu no Painel.
-const evDoPainel = evSocial('oeste', 1, 'ativo', { id:'ps-painel', nome:'Sopão do Painel', outros:'Arrecadar', memberIds:['s3'],
-  chamada:{ foraDoRank:true, destino:'Sede', pes:[] } });
-add('painel social / ação do painel com Editar e Excluir', { ...ps, roster:rosterSociais, events:[evDoPainel, evSocial('barra', 1, 'ativo'), evReuniao] }, (app) => {
+// Os registros do caderno: uma reuniao com ATA, uma Acao Social so do
+// caderno e uma que repete a Acao Social da Barra no app (mesmo dia).
+const regReuniao = { id:'r-reuniao', oQue:'reuniao', divisao:'regional', nome:'Reunião dos Sociais', data:daquiA(2), horario:'19:00',
+  local:'Online', detalhes:'Planejar o Natal', situacao:'marcada', ata:'Presentes: todos. Natal dia 20/12.', eventoOrigem:'' };
+const regOeste = { id:'r-oeste', oQue:'acao', divisao:'oeste', nome:'Sopão do Painel', data:daquiA(1), horario:'', local:'Sede',
+  detalhes:'Arrecadar', situacao:'marcada', ata:'', eventoOrigem:'' };
+const regBarra = { ...regOeste, id:'r-barra', divisao:'barra', nome:'Ação barra (meu registro)', data:daquiA(1) };
+const htmlDe = () => [...elementos.values()].map(el => el.innerHTML || '').join('');
+add('painel social / registrar reunião', { ...ps, events:[], painelRegistros:[], painelSocialForm:psForm({ oQue:'reuniao', data:'20/11/2026' }) }, (app) => {
   T.renderAdmin(app);
-  const html = [...elementos.values()].map(el => el.innerHTML || '').join('');
-  const n = (html.match(/data-action="painel-social-editar"/g) || []).length;
-  if (n !== 2) throw new Error('esperava Editar na ação do Painel e na reunião (só), veio ' + n);
-  if (html.includes('data-id="ps-barra1"') && /painel-social-editar" data-id="ps-barra1"/.test(html)) throw new Error('ação da divisão ganhou Editar');
+  if (htmlDe().includes('convocado')) throw new Error('a reunião não convoca mais ninguém');
 });
-add('painel social / excluir pedindo confirmação', { ...ps, roster:rosterSociais, events:[evDoPainel], painelSocialExcluir:'ps-painel' }, (app) => {
+add('painel social / registrar (vazio)', { ...ps, events:[], painelRegistros:[], painelSocialForm:psForm() }, T.renderAdmin);
+add('painel social / registrar (barra, marcada)', { ...ps, events:[], painelRegistros:[], painelSocialForm:psForm({ categoria:'barra', nome:'Sopão', data:'20/11/2026' }) }, T.renderAdmin);
+add('painel social / registrar (já aconteceu, com erro)', { ...ps, events:[], painelRegistros:[], painelSocialForm:psForm({ categoria:'regional', situacao:'realizada', erro:'A data precisa estar completa (dd/mm/aaaa).' }) }, T.renderAdmin);
+add('painel social / registrar (salvando)', { ...ps, events:[], painelRegistros:[], painelSocialSalvando:true, painelSocialForm:psForm({ categoria:'oeste' }) }, T.renderAdmin);
+add('painel social / calendário com reunião e registros', { ...ps, roster:rosterSociais, painelRegistros:[regReuniao, regOeste, regBarra],
+  events:[evSocial('barra', 1, 'ativo')] }, (app) => {
   T.renderAdmin(app);
-  const html = [...elementos.values()].map(el => el.innerHTML || '').join('');
-  if (!html.includes('data-action="painel-social-excluir"')) throw new Error('faltou o Sim, excluir');
+  const html = htmlDe();
+  if (!html.includes('📝 Seu registro')) throw new Error('o registro só do caderno não ganhou a marca');
+  if (!html.includes('📝 Também no seu registro')) throw new Error('o registro que repete a ação da divisão não se juntou a ela');
+  if (html.includes('Ação barra (meu registro)')) throw new Error('a ação repetida apareceu duas vezes');
+  if ((html.match(/data-action="painel-social-editar"/g) || []).length !== 3) throw new Error('esperava Editar nos 3 registros (e só neles)');
+  if (/open-event" data-id="caderno-/.test(html)) throw new Error('registro do caderno não abre evento');
 });
-add('painel social / editar ação do painel', { ...ps, roster:rosterSociais, events:[evDoPainel],
-  painelSocialForm:psForm({ editando:'ps-painel', categoria:'oeste', nome:'Sopão do Painel', data:'20/12/2026', situacao:'realizada' }) }, (app) => {
+add('painel social / ATA aberta', { ...ps, painelRegistros:[regReuniao], events:[], painelAtaAberta:'r-reuniao' }, (app) => {
   T.renderAdmin(app);
-  const html = [...elementos.values()].map(el => el.innerHTML || '').join('');
-  if (html.includes('data-action="painel-social-form-divisao"')) throw new Error('a divisão não pode mudar no Editar');
-  if (html.includes('data-action="painel-social-form-oque"')) throw new Error('o tipo não pode mudar no Editar');
-  if (!html.includes('Continuam os 1 convocados')) throw new Error('faltou o aviso dos convocados');
+  const html = htmlDe();
+  if (!html.includes('id="painel-ata-texto"')) throw new Error('faltou a caixa da ATA');
+  if (!html.includes('Natal dia 20/12')) throw new Error('a ATA salva não veio na caixa');
 });
-add('painel social / editar reunião', { ...ps, roster:rosterSociais, events:[evComAta],
-  painelSocialForm:psForm({ editando:'ps-reuniao', oQue:'reuniao', categoria:'regional', nome:'Reunião dos Sociais', convocados:['s0','s1'], data:'20/12/2026' }) }, T.renderAdmin);
-// O Salvar do Editar: a reuniao mantem a ATA e muda os convocados; a Acao
-// Social mantem a divisao e os convocados, e "Ja aconteceu" encerra.
-add('painel social / salvar edição mantém o que não muda', { ...ps }, async (app) => {
-  const { eventoDoFormulario } = await import(url('telas/admin-painel-social.js'));
-  const r = eventoDoFormulario({ oQue:'reuniao', nome:'Reunião X', detalhes:'pauta', data:'12/12/2026', horario:'19:00', local:'Online', convocados:['s0'] },
-    'ps-reuniao', evComAta).evento;
-  if (r.chamada.ata !== evComAta.chamada.ata || !r.chamada.reuniaoSociais || !r.chamada.foraDoRank || r.chamada.destino !== 'Online') throw new Error('reunião perdeu marca ou ATA');
-  if (r.memberIds.join() !== 's0' || r.data !== '2026-12-12' || r.categoria !== 'regional') throw new Error('reunião: convocados/data errados');
-  const a = eventoDoFormulario({ oQue:'acao', categoria:'barra', nome:'Sopão 2', detalhes:'d', data:'11/12/2026', horario:'', local:'Praça', situacao:'realizada', convocar:'registro' },
-    'ps-painel', evDoPainel).evento;
-  if (a.categoria !== 'oeste' || a.memberIds.join() !== 's3' || a.status !== 'encerrado' || !a.chamada.foraDoRank) throw new Error('ação: divisão/convocados/status errados');
+add('painel social / excluir pedindo confirmação', { ...ps, painelRegistros:[regOeste], events:[], painelSocialExcluir:'r-oeste' }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDe().includes('data-action="painel-social-excluir"')) throw new Error('faltou o Sim, excluir');
+});
+add('painel social / editar registro troca a divisão', { ...ps, painelRegistros:[regOeste], events:[],
+  painelSocialForm:psForm({ editando:'r-oeste', categoria:'oeste', nome:'Sopão do Painel', data:'20/12/2026', situacao:'realizada' }) }, (app) => {
+  T.renderAdmin(app);
+  const html = htmlDe();
+  if (!html.includes('data-action="painel-social-form-divisao"')) throw new Error('no caderno a divisão muda no Editar');
+  if (html.includes('data-action="painel-social-form-oque"')) throw new Error('o tipo não muda no Editar');
+});
+add('painel social / eventos antigos pra trazer', { ...ps, painelRegistros:[], events:[
+  evSocial('oeste', 1, 'ativo', { id:'ev-antigo', chamada:{ foraDoRank:true, destino:'Sede', pes:[] } }), evSocial('barra', 1, 'ativo')] }, (app) => {
+  T.renderAdmin(app);
+  const html = htmlDe();
+  if (!html.includes('data-action="painel-social-migrar"')) throw new Error('faltou o 📦 Trazer pro Painel');
+  if (!html.includes('1 registro antigo')) throw new Error('contou errado os eventos antigos');
+});
+add('painel social / caderno com erro', { ...ps, events:[], painelRegistros:null, painelRegistrosErro:'A conexao demorou demais' }, T.renderAdmin);
+// O Salvar: o registro sai do formulario; a ATA do antigo fica.
+add('painel social / salvar registro', { ...ps }, async (app) => {
+  const { registroDoFormulario } = await import(url('telas/admin-painel-social.js'));
+  const r = registroDoFormulario(psForm({ oQue:'reuniao', nome:'', detalhes:'pauta', data:'12/12/2026', horario:'19:00', local:'Online' }), regReuniao).registro;
+  if (r.ata !== regReuniao.ata || r.divisao !== 'regional' || r.nome !== 'Reunião dos Sociais' || r.data !== '2026-12-12' || r.id !== 'r-reuniao') throw new Error('reunião: ATA/divisão/nome/data errados');
+  const a = registroDoFormulario(psForm({ categoria:'barra', nome:'Sopão 2', data:'11/12/2026', situacao:'realizada' }), regOeste).registro;
+  if (a.divisao !== 'barra' || a.situacao !== 'realizada') throw new Error('ação: a divisão ou a situação não mudou');
+  if (!registroDoFormulario(psForm({ nome:'X', data:'11/12/2026' })).erro) throw new Error('ação sem divisão passou');
   app.innerHTML = 'ok '.repeat(30);
 });
 // 📋 O formulario oficial (04/12/2026): junta com o app sem repetir.

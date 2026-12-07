@@ -1552,34 +1552,44 @@ log('=== painel social: o relatório de 10 em 10 dias ===');
 }
 
 log('');
-log('=== painel social: a reunião dos sociais ===');
+log('=== painel social: o caderno (só no Painel, sem convocado) ===');
 {
-  const { convocadosDaReuniao, ehReuniaoDosSociais, reunioesSociaisDoMes, relatorioDecendial, textoRelatorioDecendial, periodoDecendial, quadroDoMes } = await import(url('dominio/painel-social.js'));
-  const { contaNoRank } = await import(url('dominio/status.js'));
+  const { juntarComCaderno, registroComoEvento, ehReuniaoDosSociais, ehDoPainel, doCaderno, eventoAntigoDoPainel, reunioesSociaisDoMes,
+    relatorioDecendial, textoRelatorioDecendial, periodoDecendial, quadroDoMes, obrigatoriasDoAno, ataParaWhatsApp } = await import(url('dominio/painel-social.js'));
   const { valeParaAsDivisoes } = await import(url('dominio/obrigatoriedades.js'));
-  const roster = [
-    { id: 'r', nome: 'Almeida', cargo: 'Social Regional', divisao: 'Regional RJ4' },
-    { id: 'b', nome: 'Costa', cargo: 'Social', divisao: 'Barra - RJ4' },
-    { id: 'b2', nome: 'Duque', cargo: 'Social', divisao: 'Barra - RJ4', situacao: 'afastado', situacaoDesde: '2026-10-01' },
-    { id: 'o', nome: 'Bull', cargo: 'Diretor', divisao: 'Oeste - RJ4' },
-    { id: 'x', nome: 'Raio', cargo: 'Social', divisao: 'Recreio - RJ4' },
-  ];
-  const c = convocadosDaReuniao(roster);
-  confere('convoca o Social Regional e o Social de cada divisão (só ativos)', c.membros.map(x => x.membro.id), ['r', 'x', 'b']);
-  confere('avisa quem está sem Social', c.semSocial.map(e => e.chave), ['oeste', 'curicica', 'taquara', 'gardenia']);
-  const chamada = chamadaParaGuardar({ destino: 'Sede', pes: [], dispensaObrigatoriedade: false, reuniaoSociais: true, foraDoRank: true });
-  const reuniao = { id: 'rs', nome: 'Reunião dos Sociais', tipo: 'Reunião', categoria: 'regional', data: '2026-11-05', status: 'encerrado', memberIds: ['r', 'b'], outros: 'Natal', chamada };
-  confere('a chamada guarda as três marcas', [chamada.reuniaoSociais, chamada.foraDoRank, chamada.dispensaObrigatoriedade], [true, true, false]);
-  confere('editar o evento mantém as marcas', (() => { const de = chamadaParaGuardar(camposDoEvento(reuniao)); return [de.reuniaoSociais, de.foraDoRank, de.dispensaObrigatoriedade]; })(), [true, true, false]);
-  confere('fora do rank; evento comum conta', [contaNoRank(reuniao), contaNoRank({ tipo: 'Pub' }), contaNoRank({ chamada: { dispensaObrigatoriedade: true } })], [false, true, true]);
-  confere('não vale pela Reunião do mês das divisões', valeParaAsDivisoes(reuniao), false);
-  confere('é reunião dos sociais; reunião comum do Regional não é', [ehReuniaoDosSociais(reuniao), ehReuniaoDosSociais({ ...reuniao, chamada: {} })], [true, false]);
-  confere('aparece no mês do Painel', reunioesSociaisDoMes([reuniao, { ...reuniao, id: 'z', chamada: {} }], '2026-11').map(e => e.id), ['rs']);
-  confere('não entra no quadro das divisões', quadroDoMes([reuniao], '2026-11', '2026-11-13').acoes.length, 0);
-  const r = relatorioDecendial([reuniao], periodoDecendial('2026-11-05'), '2026-11-13');
-  confere('relatório de 10 dias: à parte e fora das contas', [r.reunioes.map(e => e.id), r.realizadas, r.marcadas], [['rs'], 0, 0]);
-  const t = textoRelatorioDecendial(r);
-  confere('texto do relatório tem a parte das reuniões, com a pauta', [t.includes('📊 *REUNIÕES DOS SOCIAIS*'), t.includes('· Reunião dos Sociais'), t.includes('↳ Natal')], [true, true, true]);
+  const hoje = '2026-11-13';
+  const reg = (id, extra) => ({ id, oQue: 'acao', divisao: 'barra', nome: 'Sopão', data: '2026-11-05', horario: '', local: '', detalhes: '', situacao: 'marcada', ata: '', ...extra });
+  const reuniao = reg('rr', { oQue: 'reuniao', divisao: 'regional', nome: 'Reunião dos Sociais', detalhes: 'Natal', ata: 'Presentes: todos' });
+
+  const ev = registroComoEvento(reuniao, hoje);
+  confere('a reunião do caderno é reunião dos sociais, do Regional, sem convocado', [ehReuniaoDosSociais(ev), ev.categoria, ev.memberIds.length], [true, 'regional', 0]);
+  confere('não vale pela Reunião do mês das divisões', valeParaAsDivisoes(ev), false);
+  confere('é do Painel e do caderno', [ehDoPainel(ev), doCaderno(ev)], [true, true]);
+  confere('data passada conta como realizada; futura marcada só se marcada', [
+    registroComoEvento(reg('a'), hoje).status, registroComoEvento(reg('b', { data: '2026-11-20' }), hoje).status,
+    registroComoEvento(reg('c', { data: '2026-11-20', situacao: 'realizada' }), hoje).status], ['encerrado', 'ativo', 'encerrado']);
+  confere('a Ação Social do Regional no caderno vale pras divisões', valeParaAsDivisoes(registroComoEvento(reg('d', { divisao: 'regional' }), hoje)), true);
+
+  // Mesma divisao e mesma data de uma Acao Social do app = a mesma acao.
+  const app = { id: 'e1', tipo: 'Ação Social', categoria: 'barra', data: '2026-11-05', status: 'encerrado', nome: 'Sopão da Barra', memberIds: ['m1'] };
+  const juntos = juntarComCaderno([app], [reg('x'), reg('y', { divisao: 'oeste' }), reuniao], hoje);
+  confere('o repetido se junta ao evento do app; o resto entra à parte', juntos.map(e => e.id), ['e1', 'caderno-y', 'caderno-rr']);
+  confere('o evento do app fica (conta em tudo), com o registro junto', [juntos[0].nome, juntos[0].registro.id, ehDoPainel(juntos[0]), doCaderno(juntos[0])], ['Sopão da Barra', 'x', true, false]);
+  confere('sem caderno lido, só os eventos', juntarComCaderno([app], null, hoje).map(e => e.id), ['e1']);
+  const q = quadroDoMes(juntos, '2026-11', hoje);
+  confere('o quadro conta a Barra uma vez só e conta a Oeste', [q.acoes.length, q.divisoes.find(l => l.escopo.chave === 'oeste').estado], [2, 'realizada']);
+  confere('a reunião fica fora do quadro e aparece no mês', [q.acoes.some(ehReuniaoDosSociais), reunioesSociaisDoMes(juntos, '2026-11').map(e => e.id)], [false, ['caderno-rr']]);
+  const r = relatorioDecendial(juntos, periodoDecendial('2026-11-05'), hoje);
+  confere('relatório de 10 dias: reunião à parte, ações contadas', [r.reunioes.length, r.realizadas], [1, 2]);
+  confere('texto tem a parte das reuniões, com a pauta', [textoRelatorioDecendial(r).includes('📊 *REUNIÕES DOS SOCIAIS*'), textoRelatorioDecendial(r).includes('↳ Natal')], [true, true]);
+  const natal = obrigatoriasDoAno(juntarComCaderno([], [reg('n', { divisao: 'regional', nome: 'Natal solidário', data: '2026-12-20' })], hoje), 2026, hoje).find(s => s.ob.chave === 'natal');
+  confere('a obrigatória do Regional conta com o registro do caderno', natal.estado, 'marcada');
+
+  confere('evento antigo do ➕ (marca foraDoRank) é reconhecido pra trazer', [
+    eventoAntigoDoPainel({ ...app, chamada: { foraDoRank: true } }), eventoAntigoDoPainel(app),
+    eventoAntigoDoPainel({ ...app, tipo: 'Reunião', chamada: { foraDoRank: true, reuniaoSociais: true } }), eventoAntigoDoPainel(ev)], [true, false, true, false]);
+  confere('a ATA pro WhatsApp leva nome, data e texto', ataParaWhatsApp({ nome: 'Reunião X', data: '2026-11-05', horario: '19:00' }, ' Texto '),
+    '📝 *ATA - Reunião X*\n05/11/2026 · 19:00\n\nTexto');
 }
 
 log('');
@@ -2106,7 +2116,7 @@ log('=== ficha de admissão: máscaras, CPF e a conferência antes de enviar ===
   const bloco = /var ACOES_PROTEGIDAS = \[([\s\S]*?)\];/.exec(code)[1].replace(/\/\/.*$/gm, '');
   const protegidas = [...bloco.matchAll(/'([a-zA-Z]+)'/g)].map(m => m[1]);
   const LEITURAS = ['responsavel', 'doacoes', 'caixinha', 'movimentos', 'estoqueAdm', 'acoesSociais', 'fichaMembro',
-    'fichasVarias', 'aniversarios', 'funcoesEspeciais', 'pretendentes', 'registro', 'fichaCadastro', 'formularioSocial'];
+    'fichasVarias', 'aniversarios', 'funcoesEspeciais', 'pretendentes', 'registro', 'fichaCadastro', 'formularioSocial', 'painelSocial'];
   const semFrase = protegidas.filter(a => !LEITURAS.includes(a)).concat(['presenca']).filter(a => !F.ehGravacaoComAviso(a));
   confere('toda gravação tem a frase do balão', semFrase, []);
   confere('leitura e ficha do pretendente não abrem balão', LEITURAS.concat(['dados', 'presencas', 'admissaoEnviar']).filter(a => F.ehGravacaoComAviso(a)), []);

@@ -38,7 +38,7 @@ import { acoes as acoesAdminPretendentes, atualizarCampoPretendente } from './te
 import { acoes as acoesComuns, aplicarBusca } from './ui/comuns.js';
 import { acoes as acoesGraficos } from './ui/graficos.js';
 import { acoes as acoesHome } from './telas/home.js';
-import { acoes as acoesEvento, atualizarCampoAta } from './telas/evento.js';
+import { acoes as acoesEvento } from './telas/evento.js';
 import { acoes as acoesRank } from './telas/rank.js';
 import { acoes as acoesRankinsights } from './telas/rank-insights.js';
 import { acoes as acoesPin } from './telas/pin.js';
@@ -350,7 +350,6 @@ document.getElementById('app').addEventListener('input', (e) => {
   // O ➕ Registrar Acao Social do Painel Social: so lembra.
   if (atualizarCampoPainelSocial(e.target)) return;
   // A ATA da reuniao dos sociais: so lembra o digitado.
-  if (atualizarCampoAta(e.target)) return;
   // O ✏️ Editar ficha dos Pretendentes: lembra (com a mascara), sem redesenhar.
   if (atualizarCampoPretendente(e.target)) return;
   // O valor pago na Caixinha: acerta o selo e o total sem redesenhar, senao

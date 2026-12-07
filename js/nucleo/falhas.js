@@ -57,6 +57,9 @@ const O_QUE = {
   pretendenteRemover: 'apagar a ficha',
   pretendenteEditar: 'salvar a correção da ficha',
   formularioSocialBuscar: 'buscar o formulário oficial',
+  painelSocialSalvar: p => (p && p.ata !== undefined ? 'salvar a ATA' : 'salvar o registro do Painel'),
+  painelSocialRemover: 'apagar o registro do Painel',
+  painelSocialMigrar: 'trazer os eventos antigos pro Painel',
   cadastroLinkSalvar: p => (p && String(p.aberto) === 'true' ? 'abrir o link Atualizar-cadastro' : 'fechar o link Atualizar-cadastro'),
 };
 

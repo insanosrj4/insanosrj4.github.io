@@ -25,9 +25,6 @@ export let state = {
   // O que esta digitado na busca "Ache seu nome" da tela de evento. Filtra
   // a lista sem redesenhar (ver aplicarBusca, em ui/comuns.js).
   buscaMembro: '',
-  // A ATA da reuniao dos sociais sendo escrita: { eventoId, texto } ou null.
-  ataRascunho: null,
-  ataSalvando: false,
   // O painel de status que ACABOU de abrir - so nesse redesenho ele entra
   // deslizando; nos seguintes (cada toque redesenha) ele ja esta aberto.
   pickerAbrindo: null,
@@ -470,8 +467,19 @@ export let state = {
   // O formulario do ➕ Registrar Acao Social (null = fechado) e o salvar.
   painelSocialForm: null,
   painelSocialSalvando: false,
-  // O evento do Painel com o "Excluir?" aberto (o segundo toque); null = nenhum.
+  // O registro do Painel com o "Excluir?" aberto (o segundo toque); null = nenhum.
   painelSocialExcluir: null,
+  // O caderno do Painel (07/12/2026): os registros do ➕ (null = ainda nao
+  // leu), o ler e o erro; o 📦 Trazer pro Painel dos eventos antigos.
+  painelRegistros: null,
+  painelRegistrosCarregando: false,
+  painelRegistrosErro: null,
+  painelSocialMigrando: false,
+  // A 📝 ATA de uma reuniao do caderno: qual esta aberta (id do registro),
+  // o que esta digitado { id, texto } e o salvar.
+  painelAtaAberta: null,
+  painelAtaRascunho: null,
+  painelAtaSalvando: false,
   // O formulario oficial das Acoes Sociais (04/12/2026), so no Painel Social:
   // { acoes, desde, buscadoEm } (null = ainda nao leu), o carregar/buscar e
   // o erro de cada um.

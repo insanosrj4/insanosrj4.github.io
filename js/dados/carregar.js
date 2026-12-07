@@ -57,6 +57,25 @@ export async function recarregarEventos() {
   render();
 }
 
+// O caderno do Painel Social (07/12/2026): o que o Social Regional registrou
+// no ➕ (Acoes Sociais e reunioes), que so o Painel le. Tambem na entrada do
+// menu do Regional, pro aviso das obrigatorias no mural contar com ele.
+export async function carregarPainelSocial() {
+  if (state.painelRegistrosCarregando) return;
+  state.painelRegistrosCarregando = true;
+  state.painelRegistrosErro = null;
+  render();
+  try {
+    const r = await api('painelSocial');
+    state.painelRegistros = r.registros || [];
+  } catch (e) {
+    anotarErroPego(e);
+    state.painelRegistrosErro = e.message;
+  }
+  state.painelRegistrosCarregando = false;
+  render();
+}
+
 // O formulario oficial das Acoes Sociais, so pro Painel Social (04/12/2026).
 // `buscar` = o 🔄 Buscar agora: o Code.gs vai na planilha deles antes de
 // devolver; sem ele, le o que a madrugada ja guardou.

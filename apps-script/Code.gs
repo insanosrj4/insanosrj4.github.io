@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-12-07-insight-grau';
+var VERSAO = '2026-12-07-caderno-social';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -397,7 +397,9 @@ var ACOES_PROTEGIDAS = [
   // O liga/desliga do link Atualizar-cadastro (27/11/2026): so o Regional.
   'cadastroLinkSalvar',
   // O formulario oficial das Acoes Sociais (04/12/2026): so o Regional.
-  'formularioSocial', 'formularioSocialBuscar'
+  'formularioSocial', 'formularioSocialBuscar',
+  // O caderno do Painel Social (07/12/2026): so o Regional, ate pra ler.
+  'painelSocial', 'painelSocialSalvar', 'painelSocialRemover', 'painelSocialMigrar'
 ];
 
 function executar(action, p) {
@@ -511,6 +513,10 @@ function executar(action, p) {
   if (action === 'cadastroLinkSalvar') return comTrava(function () { return salvarCadastroLink(p); });
   if (action === 'formularioSocial') return lerFormularioSocial();
   if (action === 'formularioSocialBuscar') return comTrava(function () { return buscarFormularioSocial(); });
+  if (action === 'painelSocial') return lerPainelSocial(p);
+  if (action === 'painelSocialSalvar') return comTrava(function () { return salvarPainelSocial(p); });
+  if (action === 'painelSocialRemover') return comTrava(function () { return removerPainelSocial(p); });
+  if (action === 'painelSocialMigrar') return comTrava(function () { return migrarPainelSocial(p); });
   throw new Error('Acao desconhecida: ' + action);
 }
 
@@ -532,7 +538,8 @@ function executar(action, p) {
 var ACOES_SO_DO_REGIONAL = ['insightSalvar', 'insightRodadaAjustar', 'insightRodadaRemover',
   'insightMembroRemover', 'insightMembroReincluir',
   'funcoesEspeciais', 'funcaoEventoSalvar', 'funcaoEventoStatus', 'funcaoEventoRemover', 'funcaoPresencasSalvar',
-  'funcaoConfigSalvar', 'registro', 'cadastroLinkSalvar', 'formularioSocial', 'formularioSocialBuscar'];
+  'funcaoConfigSalvar', 'registro', 'cadastroLinkSalvar', 'formularioSocial', 'formularioSocialBuscar',
+  'painelSocial', 'painelSocialSalvar', 'painelSocialRemover', 'painelSocialMigrar'];
 
 function guardaDaDivisao(action, p) {
   var pin = String(p.pin || '');
@@ -621,7 +628,9 @@ var ROTULOS_REGISTRO = {
   pretendenteAprovar: 'Pretendente aprovado', pretendenteRemover: 'Pretendente desistiu',
   pretendenteEditar: 'Pretendente: ficha corrigida',
   cadastroCompletar: 'Carteirinha pelo link', cadastroLinkSalvar: 'Link Atualizar-cadastro',
-  formularioSocialBuscar: 'Formulário oficial'
+  formularioSocialBuscar: 'Formulário oficial',
+  painelSocialSalvar: 'Painel Social: registro', painelSocialRemover: 'Painel Social: registro apagado',
+  painelSocialMigrar: 'Painel Social: eventos trazidos'
 };
 
 // As leituras que, quando falham, entram no Registro como "Erro ao carregar"
@@ -636,7 +645,8 @@ var ROTULOS_LEITURA = {
   estoqueAdm: 'o Estoque ADM', acoesSociais: 'as Ações Sociais', fichaMembro: 'a carteirinha', fichasVarias: 'as carteirinhas',
   aniversarios: 'os aniversários', funcoesEspeciais: 'as Funções especiais', registro: 'o Registro',
   pretendentes: 'as fichas dos pretendentes', pretendentesContagem: 'a contagem da Mesa', fichaCadastro: 'a ficha de cadastro',
-  cadastroLista: 'a lista do Atualizar-cadastro', formularioSocial: 'o formulário oficial'
+  cadastroLista: 'a lista do Atualizar-cadastro', formularioSocial: 'o formulário oficial',
+  painelSocial: 'o Painel Social'
 };
 var ERROS_LEITURA_POR_DIA = 300;
 
@@ -740,6 +750,11 @@ function contextoAntesDoRegistro(action, p) {
   }
   if (action === 'doacoesSalvar') return { nome: nomeDe(ABA_EVENTOS, CAB_EVENTOS, String(p.eventoId || '')) };
   if (action === 'funcaoConfigSalvar' && p.valor) return { nome: nomeDe(ABA_MEMBROS, CAB_MEMBROS, String(p.valor)) };
+  if (action === 'painelSocialRemover') {
+    var ps = planilha().getSheetByName(ABA_PAINEL_SOCIAL);
+    var pl = ps ? acharLinha(ps, function (l) { return String(l[0]) === id; }) : null;
+    return pl ? { nome: String(pl.valores[3] || ''), divisao: String(pl.valores[2] || '') } : {};
+  }
   return null;
 }
 
@@ -831,6 +846,12 @@ function detalheDoRegistro(a, p, r, antes) {
       x = [antes.nome || p.membroId, r.ok ? ((r.gravados || []).length ? (r.gravados || []).map(function (k) { return ROTULO_CAMPO_CADASTRO[k] || k; }).join(', ') : 'nada novo') : '']; break;
     case 'cadastroLinkSalvar': x = [ehVerdadeiro(p.aberto) ? 'aberto' : 'fechado']; break;
     case 'formularioSocialBuscar': x = ['buscado agora', r.ok ? detalheDaBuscaDoFormulario(r) : '']; break;
+    // Os detalhes e a ATA ficam fora: so o que diz qual registro foi.
+    case 'painelSocialSalvar':
+      x = [String(p.oQue) === 'reuniao' ? 'Reunião dos sociais' : 'Ação Social', p.nome, dia(p.data),
+        String(p.oQue) === 'reuniao' ? '' : div(p.divisao), p.id ? '' : 'novo', p.ata !== undefined ? 'ATA' : '']; break;
+    case 'painelSocialRemover': x = [antes.nome || p.id, div(antes.divisao)]; break;
+    case 'painelSocialMigrar': x = [r.ok ? r.trazidos + ' trazidos, ' + r.apagados + ' eventos apagados' : '']; break;
     default: x = [p.id];
   }
   return x.filter(function (v) { return v !== undefined && v !== null && String(v).trim() !== ''; }).join(' · ');
@@ -4110,6 +4131,123 @@ function buscarFormularioSocialManual() {
   SpreadsheetApp.getUi().alert(r.ok
     ? 'Formulário oficial buscado: ' + detalheDaBuscaDoFormulario(r) + '.'
     : 'O formulário não foi buscado.\n\nMotivo: ' + r.erro);
+}
+
+// ---------- O CADERNO DO PAINEL SOCIAL (07/12/2026) ----------
+// O que o Social Regional registra no ➕ do Painel Social e so controle dele:
+// a Acao Social de uma divisao (pra contar quantas cada uma fez no mes) ou a
+// Reuniao dos sociais, com a ATA. Nao e evento: fica nesta aba, que so o
+// Painel le. Por isso nao aparece em calendario, tela inicial, mural,
+// Doacoes, Eventos, Obrigatoriedades nem em conta nenhuma, e nao tem
+// convocado, presenca nem encerramento (decisao do Social Regional).
+// Ate 07/12/2026 o ➕ criava um evento de verdade (marca foraDoRank); o
+// painelSocialMigrar traz esses eventos pra ca e apaga o evento.
+var ABA_PAINEL_SOCIAL = 'PainelSocial';
+var CAB_PAINEL_SOCIAL = ['ID', 'O que', 'Divisao', 'Nome', 'Data', 'Horario', 'Local', 'Detalhes', 'Situacao', 'ATA',
+  'Criado em', 'Atualizado em', 'Evento de origem'];
+var O_QUE_PAINEL_SOCIAL = ['acao', 'reuniao'];
+var SITUACOES_PAINEL_SOCIAL = ['marcada', 'realizada'];
+var MAX_ATA_PAINEL_SOCIAL = 20000;
+
+function exigirRegionalPainelSocial(p) {
+  if (String((p && p.escopo) || '') !== 'regional') throw new Error('O Painel Social e exclusivo do Regional');
+}
+
+// Texto que guarda as quebras de linha (detalhes, ATA), sem os espacos das pontas.
+function textoComLinhas(v, max) {
+  return String(v === undefined || v === null ? '' : v).replace(/\r\n?/g, '\n').trim().slice(0, max);
+}
+
+function registroDoPainel(l) {
+  return {
+    id: String(l[0]), oQue: String(l[1] || 'acao'), divisao: String(l[2] || ''), nome: String(l[3] || ''),
+    data: formatarData(l[4]), horario: String(l[5] || ''), local: String(l[6] || ''), detalhes: String(l[7] || ''),
+    situacao: String(l[8] || 'marcada'), ata: String(l[9] || ''), eventoOrigem: String(l[12] || '')
+  };
+}
+
+function lerPainelSocial(p) {
+  exigirRegionalPainelSocial(p);
+  var s = planilha().getSheetByName(ABA_PAINEL_SOCIAL);
+  var registros = s ? linhas(s).filter(function (l) { return l[0]; }).map(registroDoPainel) : [];
+  return { ok: true, registros: registros };
+}
+
+// Cria ou corrige um registro. A reuniao e sempre do Regional; a ATA so
+// muda quando vem no pedido (o Salvar do formulario nao apaga a ATA).
+function salvarPainelSocial(p) {
+  exigirRegionalPainelSocial(p);
+  var oQue = String(p.oQue || '');
+  if (O_QUE_PAINEL_SOCIAL.indexOf(oQue) === -1) throw new Error('Diga se e Acao Social ou reuniao');
+  var divisao = oQue === 'reuniao' ? 'regional' : String(p.divisao || '');
+  if (ESCOPOS_VALIDOS.indexOf(divisao) === -1) throw new Error('Escolha a divisao');
+  var nome = linhaCurta(p.nome, 120);
+  if (!nome) throw new Error('Escreva o nome');
+  var data = dataISOValidaEstoqueAdm(p.data);
+  if (!data) throw new Error('A data precisa estar completa');
+  var horario = String(p.horario || '');
+  if (horario && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)) throw new Error('Horario invalido');
+  var situacao = SITUACOES_PAINEL_SOCIAL.indexOf(String(p.situacao || '')) !== -1 ? String(p.situacao) : 'marcada';
+
+  var s = aba(ABA_PAINEL_SOCIAL, CAB_PAINEL_SOCIAL);
+  var id, indice, ata = '', criadoEm = agora(), origem = '';
+  if (p.id) {
+    var achado = acharLinha(s, function (l) { return String(l[0]) === String(p.id); });
+    if (!achado) throw new Error('Registro nao encontrado');
+    id = String(p.id); indice = achado.indice;
+    ata = String(achado.valores[9] || ''); criadoEm = String(achado.valores[10] || '') || criadoEm;
+    origem = String(achado.valores[12] || '');
+  } else {
+    id = novoId(); indice = s.getLastRow() + 1;
+  }
+  if (p.ata !== undefined) ata = textoComLinhas(p.ata, MAX_ATA_PAINEL_SOCIAL);
+  gravarLinhaComoTexto(s, indice, [id, oQue, divisao, nome, data, horario, linhaCurta(p.local, 200),
+    textoComLinhas(p.detalhes, 600), situacao, oQue === 'reuniao' ? ata : '', criadoEm, agora(), origem]);
+  return { ok: true, id: id };
+}
+
+function removerPainelSocial(p) {
+  exigirRegionalPainelSocial(p);
+  var s = aba(ABA_PAINEL_SOCIAL, CAB_PAINEL_SOCIAL);
+  if (!acharLinha(s, function (l) { return String(l[0]) === String(p.id || ''); })) throw new Error('Registro nao encontrado');
+  apagarLinhas(s, function (l) { return String(l[0]) === String(p.id); });
+  return { ok: true };
+}
+
+// O evento antigo do ➕ (marca foraDoRank + Acao Social ou reuniao dos sociais).
+function chamadaDoEventoDoPainel(l) {
+  if (!eventoForaDoRank(l)) return null;
+  var c = parseOuVazio(String(l[11] || ''), null);
+  if (!c || typeof c !== 'object') return null;
+  if (String(l[9]) === 'Ação Social') return c;
+  if (String(l[9]) === 'Reunião' && c.reuniaoSociais === true) return c;
+  return null;
+}
+
+// Traz pro caderno os eventos que o ➕ criou ate 07/12/2026 e apaga cada
+// evento (com as respostas), do mesmo jeito do Excluir. Rodar de novo nao
+// duplica: o evento ja trazido (coluna "Evento de origem") so e apagado.
+function migrarPainelSocial(p) {
+  exigirRegionalPainelSocial(p);
+  var s = aba(ABA_PAINEL_SOCIAL, CAB_PAINEL_SOCIAL);
+  var jaTrazidos = {};
+  linhas(s).forEach(function (l) { if (l[12]) jaTrazidos[String(l[12])] = true; });
+  var doPainel = linhas(aba(ABA_EVENTOS, CAB_EVENTOS)).filter(function (l) { return l[0] && chamadaDoEventoDoPainel(l); });
+  var trazidos = 0;
+  doPainel.forEach(function (l) {
+    var eid = String(l[0]);
+    if (!jaTrazidos[eid]) {
+      var c = chamadaDoEventoDoPainel(l);
+      var reuniao = String(l[9]) === 'Reunião';
+      gravarLinhaComoTexto(s, s.getLastRow() + 1, [novoId(), reuniao ? 'reuniao' : 'acao', reuniao ? 'regional' : categoriaDaLinha(l),
+        String(l[1] || ''), formatarData(l[2]), formatarHorario(l[3]), String(c.destino || l[4] || ''),
+        String(l[5] || ''), String(l[6]) === 'encerrado' ? 'realizada' : 'marcada', reuniao ? String(c.ata || '') : '',
+        agora(), agora(), eid]);
+      trazidos++;
+    }
+    removerEvento(eid);
+  });
+  return { ok: true, trazidos: trazidos, apagados: doPainel.length };
 }
 
 // ---------- BACKUP AUTOMATICO (04/12/2026) ----------

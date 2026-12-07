@@ -199,6 +199,7 @@ pronto. Dá pra abrir e consertar um dado à mão, se preciso.
 | `EstoqueADMItens` | cadastro dos materiais administrativos do Regional; uma linha por material |
 | `EstoqueADMMovimentacoes` | livro permanente de entradas, saídas e anulações do Estoque ADM; o saldo é calculado a partir dele |
 | `FormularioSocial` | as Ações Sociais da RJ4 lidas do formulário oficial do clube (de 01/12/2026 em diante, sem e-mail), reescrita a cada busca; só o Painel Social lê |
+| `PainelSocial` | o caderno do Painel Social: o que o Social Regional registra no ➕ (Ação Social de uma divisão ou Reunião dos sociais, com a ATA); não é evento e só o Painel lê |
 | `Caixinha` | uma linha por divisão × mês × integrante que devia pagar, com Sim/Não e o **valor** pago |
 | `CaixinhaFinanceiro` | o controle financeiro da caixinha: uma linha por entrada ou saída lançada, e o saldo inicial de cada divisão |
 | `FuncoesEventos` | os eventos das Funções especiais (Batedores e Caveiras): id, função, nome, data, horário, endereço, status |
@@ -1330,10 +1331,10 @@ Social Regional, que cobra de cada divisão **pelo menos 1 Ação Social por
 mês**. Só no Regional, e o primeiro card da área. Tela em
 `telas/admin-painel-social.js`; contas e texto em `dominio/painel-social.js`.
 
-- **Só lê os eventos** (`state.events`, os de tipo 🤝 Ação Social de todas
-  as divisões e do Regional): nada novo na planilha, e o `Code.gs` não
-  mudou. Ao entrar, busca os eventos de novo (`recarregarEventos`), sem
-  tirar a tela do lugar, porque as divisões marcam com o app já aberto.
+- **Lê os eventos** (`state.events`, os de tipo 🤝 Ação Social de todas
+  as divisões e do Regional), mais o caderno do Painel e o formulário
+  oficial (abaixo). Ao entrar, busca os três de novo, sem tirar a tela do
+  lugar, porque as divisões marcam com o app já aberto.
 - **Dois degraus:** 📅 marcada (o evento está no calendário) e 🏁 realizada
   (o evento foi encerrado). Mês que passou sem nada é ⭕ não fez; o de hoje
   sem nada, ⚠️ ainda não marcou (vermelho nos últimos 10 dias); o que ainda
@@ -1375,16 +1376,46 @@ mês**. Só no Regional, e o primeiro card da área. Tela em
   `eventoId`), e a grade do ano com o ponto mais adiantado de cada mês
   (💡/📅/✅/🏁). `planejadoresDoMes` / `gradePlanejadores`;
   `carregarPlanejadoresDivisoes` em `dados/carregar.js`.
-- **➕ Registrar Ação Social** (10/11/2026), embaixo do calendário do
-  Painel: o Social Regional cria a Ação Social de qualquer divisão (ou do
-  Regional) sem entrar nela — o evento nasce com a categoria escolhida e
-  aparece no calendário geral, no da divisão e no Painel (o PIN do Regional
-  abre qualquer divisão no `eventoSalvar`; `Code.gs` igual). Campos: de quem
-  é, nome, **Detalhes da ação social** (vai no `outros` do evento e aparece
-  no Relatório 10 dias com "↳"), data, horário, local, situação e quem é
-  convocado (a divisão inteira, só os ativos, ou ninguém = só registro).
-  **"🏁 Já aconteceu" cria encerrado e sempre sem convocados** — encerrar
-  com gente convocada viraria falta (Infracional) de todo mundo.
+- **➕ Registrar: o caderno do Painel** (07/12/2026, decisão do Social
+  Regional: "o Painel é só o meu controle"). O que ele registra no ➕,
+  embaixo do calendário, **não é evento**: vai pra aba `PainelSocial` da
+  planilha, que só o Painel lê. Por isso não aparece em calendário, tela
+  inicial, mural, Doações, Eventos nem Obrigatoriedades, não tem convocado,
+  presença nem encerramento, e fica fora de toda conta (rank, Relatórios,
+  Relatório individual). A Ação Social que a **divisão** cria no Eventos
+  dela continua contando em tudo.
+  - **Dois tipos:** 🤝 Ação Social (de qualquer divisão ou do Regional: nome,
+    detalhes, data, horário, local, 📅 marcada ou 🏁 já aconteceu) e
+    📊 Reunião dos sociais (sempre do Regional: nome, pauta, data, horário e
+    local). Data que já passou conta como realizada.
+  - **No Painel** (`juntarComCaderno`, `registroComoEvento`, em
+    `dominio/painel-social.js`): cada registro vira um "evento" só pra tela,
+    e entra no calendário, na lista do mês, no quadro das divisões, na grade
+    do ano, nas 4 obrigatórias do Regional e no Relatório 10 dias (a reunião
+    à parte, como antes). A Ação Social do Regional no caderno vale pras
+    divisões, como valia. **Mesma divisão e mesma data de uma Ação Social do
+    app = a mesma ação:** fica o evento da divisão, com "📝 Também no seu
+    registro"; só no caderno, "📝 Seu registro". O formulário oficial junta
+    por cima, do mesmo jeito.
+  - **✏️ Editar e 🗑️ Excluir** em todo registro (só no registro: o evento da
+    divisão junto não muda). O Editar troca tudo, até a divisão; o tipo não.
+  - **📝 ATA** (só na reunião): botão na linha da reunião, que abre a caixa
+    com 💾 Salvar ATA e 📋 WhatsApp (`ataParaWhatsApp`). Só o Social
+    Regional lê, aqui no Painel. A ATA saiu da tela do evento.
+  - **O aviso das obrigatórias no mural do Regional** também conta com o
+    caderno (lido na entrada do menu do Regional), pra não avisar de uma
+    obrigatória já registrada.
+  - **📦 Trazer pro Painel:** até 07/12/2026 o ➕ criava um evento de verdade
+    (com a marca `foraDoRank` e, na reunião, convocados e a ATA na chamada).
+    Enquanto houver algum, o Painel mostra o cartão 📦, que traz todos pro
+    caderno (com local, detalhes, situação e a ATA; o evento de origem fica
+    na coluna "Evento de origem") e apaga os eventos, com as respostas
+    (`painelSocialMigrar`; rodar de novo não duplica).
+  - Ações `painelSocial`, `painelSocialSalvar`, `painelSocialRemover` e
+    `painelSocialMigrar`: só o PIN do Regional, com `escopo=regional` (a
+    chave-mestra dentro de uma divisão não abre). No 📜 Registro, "Painel
+    Social: registro", sem os detalhes nem a ATA. **Precisa do Code.gs
+    `2026-12-07-caderno-social`.**
 - **📋 Formulário oficial** (05/12/2026): o clube registra toda Ação
   Social num formulário do Google, que cai numa planilha de todas as
   regionais, aberta pelo link (não é nossa: é dos superiores). O Social
@@ -1423,67 +1454,6 @@ mês**. Só no Regional, e o primeiro card da área. Tela em
     o app. Nada vai pro rank, Relatórios, Obrigatoriedades ou mural.
   - Cartão "📋 Formulário oficial" no topo do Painel e do Relatório 10 dias:
     quantas ações, quando foi a última busca, 🔄 Buscar agora e o erro.
-- **✏️ Editar e 🗑️ Excluir** (04/12/2026): nas listas "Ações sociais de
-  <mês>" e "Reuniões dos sociais de <mês>" do Painel, só nos eventos que
-  nasceram no ➕ Registrar (`ehDoPainel` em `dominio/painel-social.js`: a
-  marca `foraDoRank` + tipo Ação Social ou reunião dos sociais). A Ação
-  Social criada pela própria divisão não ganha os botões: conta no rank e
-  se corrige no Eventos dela.
-  - **Editar** reabre o mesmo formulário preenchido (`formDoEvento`,
-    `state.painelSocialForm.editando`). Não muda a divisão nem o "o que vai
-    ser" (registrou errado = exclui e registra de novo). Na Ação Social os
-    convocados ficam como estão; "🏁 Já aconteceu" encerra o evento e
-    "📅 Marcada" reabre (o `Code.gs` converte/desfaz o Infracional, como no
-    Encerrar do Eventos). Na reunião, dá pra marcar/desmarcar convocados. A
-    chamada antiga é mantida (ATA, P.E.), só o local muda
-    (`eventoDoFormulario(f, id, antigo)`).
-  - **Excluir** pede o segundo toque (`state.painelSocialExcluir`) e usa o
-    `eventoRemover` de sempre: some o evento, as respostas e a ATA.
-  - Sem `Code.gs` novo.
-- **➕ Registrar evento** (13/11/2026): o botão acima mudou de nome e
-  passou a perguntar **o que vai ser**: 🤝 Ação Social (como acima) ou
-  📊 **Reunião dos sociais**. A reunião é sempre do Regional, tipo Reunião,
-  só marcada. Ela convoca o integrante com cargo **Social Regional** e o com
-  cargo **Social** de cada divisão (só os ativos). Todos vêm marcados e dá
-  para desmarcar. Escopo sem ninguém com o cargo aparece com ⚠️ e a reunião
-  segue sem ele. A pauta vai no `outros`.
-  - Três marcas no JSON da chamada (`METADADOS_DO_EVENTO` em
-    `dominio/convocacao.js`, que editar o evento ou a chamada preserva):
-    `reuniaoSociais: true`, que diz ao Painel que é dela;
-    `foraDoRank: true`, que a deixa fora de toda conta de presença;
-    `dispensaObrigatoriedade: false`, para não valer pela Reunião do mês
-    das divisões (o formulário do Eventos força isso ao editar).
-  - **Fora do rank:** no app, `contaNoRank` (`dominio/status.js`) tira a
-    reunião de `eventosDoRelatorioEscopo`, que alimenta Resumo, faltas e
-    fichas. No `Code.gs`, `eventoForaDoRank` tira a reunião do Rank de
-    Presença, da % das divisões e da aba Regional, dos Insights e do
-    Relatório individual. **Precisa do Code.gs na versão
-    `2026-11-13-reuniao-sociais`.** O resultado do próprio evento continua
-    normal.
-  - No Painel: aparece no calendário com 📊 em azul ("Sociais" no dia) e na
-    lista "Reuniões dos sociais de <mês>". Não entra no quadro das divisões
-    nem nas obrigatórias. No Relatório 10 dias, entra numa parte própria,
-    "📊 Reuniões dos sociais", fora do total de realizadas e marcadas. Ela
-    também aparece no calendário geral e no Eventos do Regional como
-    qualquer evento.
-  - **📝 ATA da reunião** (18/11/2026, pedido do Social Regional): uma
-    caixa de texto livre na tela da reunião (só na Reunião dos sociais,
-    `ehReuniaoDosSociais`; `renderAta` em `telas/evento.js`). Fica no JSON
-    da chamada do evento, em `chamada.ata`, sem coluna nova e sem Code.gs
-    novo. Editar o evento ou a chamada preserva a ATA (`convocacao.js`).
-    **Todos os convocados leem** (decisão do Social Regional), na tela do
-    evento, e só quando ela tem texto. **Só o Regional, no Modo
-    organizador, escreve** (`podeEscreverAta`): 💾 Salvar ATA (troca só a
-    ATA e mantém o resto da chamada) e 📋 WhatsApp, que copia com o nome,
-    a data e o horário no topo (`ataParaWhatsApp`). Digitar não redesenha
-    a tela (`atualizarCampoAta`, rascunho em `state.ataRascunho`).
-- **Tudo que nasce no Painel fica fora das estatísticas do app** (decisão
-  do Social Regional, 13/11/2026; a métrica dos sociais ele faz por fora):
-  a Ação Social criada pelo ➕ também leva `foraDoRank: true` na chamada.
-  Ela continua contando no Painel, no Relatório 10 dias e nas obrigatórias
-  (das divisões e do Regional). A mesma ação criada pela divisão no Eventos
-  dela continua contando no rank normalmente.
-
 ## Funções especiais (Batedores e Caveiras)
 
 Card **🛡️ Funções especiais** em Regional → Operacional, criado em
@@ -1919,7 +1889,7 @@ a cada mudança:
 | `servidor.py` | serve o app local com o cache desligado |
 | `estrutura.py` | 7 verificações: imports circulares, hierarquia de camadas, sintaxe, nome sem import, import sobrando, ações sem tratador |
 | `regras.mjs` | as regras do clube que, se quebrarem, saem erradas numa convocação sem ninguém perceber |
-| `telas.mjs` | desenha as 424 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
+| `telas.mjs` | desenha as 419 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
 | `planilha.mjs` | roda o `Code.gs` de verdade contra uma planilha de mentira: encerramento automático, PIN, relatório individual, responsável, textos, chamada do evento, doações, caixinha e entrada/saída |
 
 O `--html` do `telas.mjs` é a rede de proteção mais útil: captura o HTML de
@@ -2066,7 +2036,7 @@ ferramentas, acima):
 
     py ferramentas/estrutura.py     # imports, camadas, sintaxe, ações
     node ferramentas/regras.mjs     # ordem hierárquica e formato da convocação
-    node ferramentas/telas.mjs      # desenha as 424 telas e abas
+    node ferramentas/telas.mjs      # desenha as 419 telas e abas
     node ferramentas/planilha.mjs   # o encerramento automático, no Code.gs
 
 Eles dizem que o app **não quebrou**, não que está bonito: não cobrem

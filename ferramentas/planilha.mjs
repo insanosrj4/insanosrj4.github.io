@@ -2440,6 +2440,69 @@ log('=== formulário oficial das Ações Sociais: só RJ4, de 01/12 em diante, s
 }
 
 log('');
+log('=== caderno do Painel Social: só o Regional, e os eventos antigos vêm pra cá ===');
+{
+  const chamada = (c) => JSON.stringify(c);
+  const p = montaPlanilha([
+    // O que o ➕ criava ate 07/12/2026: Acao Social (com convocado) e reuniao (com ATA).
+    ['ev-acao', 'Sopão', '2026-11-05', '19:00', 'Praça', 'Arrecadar', 'encerrado', '', 'oeste', 'Ação Social', '', chamada({ foraDoRank: true, destino: 'Praça' })],
+    ['ev-reun', 'Reunião dos Sociais', '2026-11-20', '', '', 'Natal', 'ativo', '', 'regional', 'Reunião', '', chamada({ foraDoRank: true, reuniaoSociais: true, destino: 'Online', ata: 'Presentes: todos' })],
+    // Os da divisao e uma reuniao comum: ficam onde estao.
+    ['ev-div', 'Ação da Barra', '2026-11-06', '', '', '', 'ativo', '', 'barra', 'Ação Social', '', ''],
+    ['ev-comum', 'Reunião do mês', '2026-11-07', '', '', '', 'ativo', '', 'regional', 'Reunião', '', chamada({ dispensaObrigatoriedade: false })],
+  ], [
+    ['ev-acao', 'Sopão', 'm1', 'Costa', 'Confirmado', '', '', '', ''],
+    ['ev-div', 'Ação da Barra', 'm2', 'Bull', 'Aguardando', '', '', '', ''],
+  ]);
+  const { contexto } = carregaCodeGs(p, { PIN_REGIONAL: '0418', PIN_BARRA: '1801' });
+  const reg = { escopo: 'regional', pin: '0418' };
+  const tenta = (acao, x) => { try { return contexto.executarERegistrar(acao, x); } catch (e) { return { ok: false, erro: e.message }; } };
+
+  confere('a Barra não lê nem grava o caderno', [tenta('painelSocial', { escopo: 'barra', pin: '1801' }).ok,
+    tenta('painelSocialSalvar', { escopo: 'barra', pin: '1801', oQue: 'acao', divisao: 'barra', nome: 'X', data: '2026-11-05' }).ok], [false, false]);
+  confere('a chave-mestra dentro de uma divisão também não', tenta('painelSocial', { escopo: 'barra', pin: '0418' }).ok, false);
+  confere('ler antes de existir: vazio, sem criar a aba', [tenta('painelSocial', reg).registros, p.abas.PainelSocial], [[], undefined]);
+
+  const novo = tenta('painelSocialSalvar', { ...reg, oQue: 'acao', divisao: 'barra', nome: '  Cesta  básica ', data: '2026-11-08', detalhes: 'Linha 1\nLinha 2', situacao: 'realizada' });
+  confere('registra a Ação Social', novo.ok, true);
+  const lido = () => tenta('painelSocial', reg).registros;
+  confere('e lê de volta, com as quebras de linha', [lido()[0].nome, lido()[0].detalhes, lido()[0].situacao, lido()[0].divisao], ['Cesta básica', 'Linha 1\nLinha 2', 'realizada', 'barra']);
+  confere('não mexe nos eventos', p.abas.Eventos.dados.length - 1, 4);
+  confere('recusa sem divisão, sem nome ou com data ruim', [
+    tenta('painelSocialSalvar', { ...reg, oQue: 'acao', nome: 'X', data: '2026-11-08' }).ok,
+    tenta('painelSocialSalvar', { ...reg, oQue: 'acao', divisao: 'barra', data: '2026-11-08' }).ok,
+    tenta('painelSocialSalvar', { ...reg, oQue: 'acao', divisao: 'barra', nome: 'X', data: '08/11/2026' }).ok], [false, false, false]);
+
+  // A reuniao: sempre do Regional; o Salvar do formulario nao apaga a ATA.
+  const r = tenta('painelSocialSalvar', { ...reg, oQue: 'reuniao', divisao: 'barra', nome: 'Reunião', data: '2026-11-21', ata: 'Ata 1' });
+  const daReuniao = () => lido().find(x => x.id === r.id);
+  confere('a reunião é do Regional, com a ATA', [daReuniao().divisao, daReuniao().ata], ['regional', 'Ata 1']);
+  tenta('painelSocialSalvar', { ...reg, id: r.id, oQue: 'reuniao', nome: 'Reunião 2', data: '2026-11-21' });
+  confere('editar sem mandar a ATA mantém a ATA', [daReuniao().nome, daReuniao().ata], ['Reunião 2', 'Ata 1']);
+  tenta('painelSocialSalvar', { ...reg, id: novo.id, oQue: 'acao', divisao: 'oeste', nome: 'Cesta básica', data: '2026-11-08' });
+  confere('editar troca a divisão', lido().find(x => x.id === novo.id).divisao, 'oeste');
+
+  const ultima = () => { const d = p.abas.Registro.dados; return d[d.length - 1]; };
+  confere('o Registro diz qual foi, sem os detalhes nem a ATA', [ultima()[1], ultima().join(' ').includes('Linha 1'), p.abas.Registro.dados.some(l => l.join(' ').includes('Ata 1'))],
+    ['Painel Social: registro', false, false]);
+
+  confere('apagar', [tenta('painelSocialRemover', { ...reg, id: r.id }).ok, lido().some(x => x.id === r.id)], [true, false]);
+  confere('o Registro guarda o nome do apagado', ultima()[3].includes('Reunião 2'), true);
+
+  // Os eventos antigos do ➕: viram registros e saem dos eventos, com as respostas.
+  const m = tenta('painelSocialMigrar', reg);
+  confere('traz os 2 do Painel', [m.ok, m.trazidos, m.apagados], [true, 2, 2]);
+  confere('os eventos da divisão e a reunião comum ficam', p.abas.Eventos.dados.slice(1).map(l => l[0]), ['ev-div', 'ev-comum']);
+  confere('as respostas do evento trazido saem', p.abas.Presencas.dados.slice(1).map(l => l[0]), ['ev-div']);
+  const acao = lido().find(x => x.eventoOrigem === 'ev-acao');
+  const reun = lido().find(x => x.eventoOrigem === 'ev-reun');
+  confere('a ação vem com divisão, local, detalhes e situação', [acao.oQue, acao.divisao, acao.local, acao.detalhes, acao.situacao, acao.horario],
+    ['acao', 'oeste', 'Praça', 'Arrecadar', 'realizada', '19:00']);
+  confere('a reunião vem com a ATA e a pauta', [reun.oQue, reun.divisao, reun.ata, reun.detalhes, reun.situacao], ['reuniao', 'regional', 'Presentes: todos', 'Natal', 'marcada']);
+  confere('rodar de novo não duplica', [tenta('painelSocialMigrar', reg).trazidos, lido().length], [0, 3]);
+}
+
+log('');
 log('=== as ações que pedem PIN: a lista do app e a do Code.gs batem ===');
 {
   // O app so manda escopo+PIN pras acoes da lista dele (js/nucleo/api.js).

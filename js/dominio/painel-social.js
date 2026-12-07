@@ -2,8 +2,10 @@
 // divisoes num lugar so, pra quem cuida do Social da RJ4 acompanhar se cada
 // divisao fez a sua (regra do clube: pelo menos 1 Acao Social por mes).
 //
-// So le os eventos que o app ja tem (state.events) - nada novo vem da
-// planilha, e o Code.gs nao muda. As regras (decisao do Social Regional):
+// Le os eventos do app (state.events), o formulario oficial e, desde
+// 07/12/2026, o caderno do Painel (o que o Social Regional registra no ➕,
+// que nao e evento - ver juntarComCaderno). As regras (decisao do Social
+// Regional):
 //   - "fez" tem dois degraus: 📅 marcada (o evento esta no calendario) e
 //     🏁 realizada (o evento ja foi encerrado);
 //   - uma Acao Social do Regional vale pra todas as divisoes, a mesma regra
@@ -15,7 +17,6 @@
 import { NOMES_MESES, escopoPorChave, escoposNaOrdemOficial } from '../nucleo/config.js';
 import { DIAS_URGENTES, valeParaAsDivisoes } from './obrigatoriedades.js';
 import { SITUACOES_ACAO } from './acoes-sociais.js';
-import { soAtivos } from './movimentos.js';
 
 export const TIPO_SOCIAL = 'Ação Social';
 
@@ -77,49 +78,79 @@ export function juntarComFormulario(eventos, form, hoje) {
 
 // ---------- a reuniao dos sociais (13/11/2026) ----------
 //
-// O Social Regional marca, pelo ➕ Registrar evento do Painel, reunioes com
-// o Social de cada divisao. E um evento do Regional, tipo Reuniao, com tres
-// marcas no JSON da chamada (ver METADADOS_DO_EVENTO em convocacao.js):
-//   reuniaoSociais: e dela que o Painel e o relatorio de 10 dias sabem;
-//   foraDoRank: nao entra em conta de presenca nenhuma (contaNoRank);
-//   dispensaObrigatoriedade false: nao vale pela Reuniao do mes das divisoes.
-// Nao conta no quadro das divisoes nem nas obrigatorias - so Acao Social conta.
+// O Social Regional registra, pelo ➕ do Painel, as reunioes com o Social de
+// cada divisao, com a pauta e a ATA. Desde 07/12/2026 e um registro do
+// caderno (abaixo), sem convocado: fica so no Painel. Nao conta no quadro
+// das divisoes nem nas obrigatorias - so Acao Social conta.
 
 export const TIPO_REUNIAO = 'Reunião';
-export const CARGO_SOCIAL = 'Social';
-export const CARGO_SOCIAL_REGIONAL = 'Social Regional';
 
 export function ehReuniaoDosSociais(ev) {
   return !!ev && ev.tipo === TIPO_REUNIAO && !!ev.chamada && ev.chamada.reuniaoSociais === true;
 }
 
-// Criado pelo ➕ Registrar do Painel (04/12/2026): so esses o Painel edita e
-// exclui. A marca e o foraDoRank, que todo evento do Painel leva desde
-// 13/11/2026; a Acao Social que a propria divisao cria nao tem a marca e
-// continua sendo corrigida so no Eventos dela (ela conta no rank).
-export function ehDoPainel(ev) {
-  return !!ev && !!ev.chamada && ev.chamada.foraDoRank === true && (ev.tipo === TIPO_SOCIAL || ehReuniaoDosSociais(ev));
+// ---------- o caderno do Painel (07/12/2026) ----------
+//
+// O que o Social Regional registra no ➕ do Painel e controle dele, nao
+// evento (decisao do Social Regional): fica na aba PainelSocial da planilha,
+// e so o Painel le. Nada disso aparece no resto do app nem tem convocado.
+// Cada registro vira aqui um "evento" so pro Painel, pra que o calendario,
+// o quadro, a grade, as obrigatorias e o relatorio de 10 dias usem as
+// mesmas contas de sempre.
+//   - realizada: escolhida no registro, ou a data ja passou (o evento do app
+//     tambem encerrava sozinho no dia seguinte);
+//   - a Acao Social do Regional vale pras divisoes, como sempre valeu;
+//   - mesma divisao e mesma data de uma Acao Social do app = a mesma acao:
+//     fica o evento do app (que conta em tudo), com o registro junto.
+export const PREFIXO_CADERNO = 'caderno-';
+export function doCaderno(ev) { return !!ev && String(ev.id || '').startsWith(PREFIXO_CADERNO); }
+
+// Criado pelo ➕ do Painel: so esses o Painel edita e exclui. A Acao Social
+// que a propria divisao cria continua sendo corrigida so no Eventos dela.
+export function ehDoPainel(ev) { return !!ev && !!ev.registro; }
+
+export function registroComoEvento(r, hoje) {
+  const reuniao = r.oQue === 'reuniao';
+  return {
+    id: PREFIXO_CADERNO + r.id, nome: r.nome, data: r.data, horario: r.horario || '', endereco: r.local || '',
+    outros: r.detalhes || '', categoria: reuniao ? 'regional' : r.divisao, tipo: reuniao ? TIPO_REUNIAO : TIPO_SOCIAL,
+    status: r.situacao === 'realizada' || (r.data && r.data < hoje) ? 'encerrado' : 'ativo', memberIds: [],
+    chamada: reuniao ? { reuniaoSociais: true, dispensaObrigatoriedade: false } : {}, registro: r,
+  };
+}
+
+// Os eventos do app com o caderno junto (sem repetir a mesma acao).
+export function juntarComCaderno(eventos, registros, hoje) {
+  const lista = (eventos || []).slice();
+  if (!Array.isArray(registros)) return lista;
+  const juntos = new Map();
+  const extras = [];
+  registros.forEach(r => {
+    const ev = r.oQue === 'reuniao' ? null : lista.find(e => e.tipo === TIPO_SOCIAL && e.categoria === r.divisao && e.data === r.data && !juntos.has(e.id));
+    if (ev) juntos.set(ev.id, r);
+    else extras.push(registroComoEvento(r, hoje));
+  });
+  return lista.map(ev => (juntos.has(ev.id) ? { ...ev, registro: juntos.get(ev.id) } : ev)).concat(extras);
+}
+
+// Os eventos que o ➕ criava ate 07/12/2026 (eventos de verdade, com a
+// marca foraDoRank). O Painel oferece trazer pro caderno (painelSocialMigrar).
+export function eventoAntigoDoPainel(ev) {
+  return !!ev && !doCaderno(ev) && !!ev.chamada && ev.chamada.foraDoRank === true && (ev.tipo === TIPO_SOCIAL || ehReuniaoDosSociais(ev));
+}
+
+// O que vai pro WhatsApp: nome, data e o texto da ATA.
+export function ataParaWhatsApp(r, texto) {
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(r.data || '') ? `${r.data.slice(8, 10)}/${r.data.slice(5, 7)}/${r.data.slice(0, 4)}` : '';
+  const cab = [`📝 *ATA - ${String(r.nome || '').trim()}*`, [data, r.horario || ''].filter(Boolean).join(' · ')]
+    .filter(Boolean).join('\n');
+  return `${cab}\n\n${String(texto || '').trim()}`;
 }
 
 export function reunioesSociaisDoMes(eventos, mes) {
   return (eventos || [])
     .filter(ev => ehReuniaoDosSociais(ev) && typeof ev.data === 'string' && ev.data.slice(0, 7) === mes)
     .sort((a, b) => a.data.localeCompare(b.data) || (a.horario || '').localeCompare(b.horario || ''));
-}
-
-// Quem a reuniao convoca: o Social Regional e o Social de cada divisao (o
-// cargo, do jeito que esta em Membros), so os ativos. Escopo sem ninguem
-// com o cargo vai em `semSocial`, pra tela avisar - a reuniao segue sem ele.
-export function convocadosDaReuniao(roster) {
-  const ativos = soAtivos(roster || []);
-  const membros = [], semSocial = [];
-  escoposNaOrdemOficial().forEach(e => {
-    const cargo = e.chave === 'regional' ? CARGO_SOCIAL_REGIONAL : CARGO_SOCIAL;
-    const achados = ativos.filter(m => m.divisao === e.nome && m.cargo === cargo);
-    if (achados.length) achados.forEach(m => membros.push({ membro: m, escopo: e }));
-    else semSocial.push(e);
-  });
-  return { membros, semSocial };
 }
 
 export const ESTADOS_SOCIAL = {

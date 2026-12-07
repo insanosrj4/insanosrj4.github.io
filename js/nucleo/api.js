@@ -51,6 +51,8 @@ const ACOES_PROTEGIDAS = [
   'cadastroLinkSalvar',
   // O formulario oficial das Acoes Sociais (04/12/2026): so o Regional.
   'formularioSocial', 'formularioSocialBuscar',
+  // O caderno do Painel Social (07/12/2026): so o Regional, ate pra ler.
+  'painelSocial', 'painelSocialSalvar', 'painelSocialRemover', 'painelSocialMigrar',
 ];
 
 // Anexa escopo+PIN quando a acao exige. Some do caminho nas demais, pra

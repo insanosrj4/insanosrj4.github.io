@@ -191,6 +191,10 @@ precisa abrir. Cada aba nasce sozinha no primeiro uso. Abas em uso:
   do clube, de 01/12/2026 em diante e sem e-mail. Reescrita a cada busca
   (madrugada ou 🔄 Buscar agora); só o Painel Social lê. Apagar não estraga
   nada: volta na próxima busca.
+- `PainelSocial` — o caderno do Painel Social (desde 07/12/2026): o que o
+  Social Regional registra no ➕ (Ação Social de uma divisão ou Reunião dos
+  sociais, com a ATA). Não é evento: só o Painel lê. Nasce sozinha no
+  primeiro registro.
 - `EstoqueADMMovimentacoes` — livro de entradas e saídas do Estoque ADM,
   com data, quantidade e destino. Lançamentos corrigidos ficam na aba com
   a data de anulação; o saldo é calculado a partir das linhas ativas.

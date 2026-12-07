@@ -10,28 +10,27 @@
 // E a aba "Relatorio 10 dias": as Acoes Sociais de cada divisao num periodo
 // (1-10, 11-20, 21-fim), com o texto pronto pro WhatsApp. E a aba
 // "Planejadores": o planejador de Acoes Sociais de cada divisao, so leitura.
-// O ➕ Registrar Acao Social, embaixo do calendario, cria o evento de
-// qualquer divisao sem sair daqui. O que nasceu aqui ganha ✏️ Editar e
-// 🗑️ Excluir nas listas do mes (04/12/2026).
-// So le os eventos (state.events), buscados de novo ao entrar. As contas
-// moram em dominio/painel-social.js.
+// O ➕ Registrar, embaixo do calendario, anota no caderno do Painel (aba
+// PainelSocial, desde 07/12/2026) a Acao Social de qualquer divisao ou a
+// Reuniao dos sociais. Nao e evento: so aparece aqui, sem convocado. O que
+// esta no caderno ganha ✏️ Editar e 🗑️ Excluir, e a reuniao, a 📝 ATA.
+// Le os eventos (state.events, buscados de novo ao entrar) e o caderno
+// (state.painelRegistros). As contas moram em dominio/painel-social.js.
 // Desde 04/12/2026 junta tambem o formulario oficial das Acoes Sociais
 // (state.formSocial): calendario, lista, quadro, grade do ano e Relatorio
-// 10 dias usam eventosDoPainel(). As obrigatorias, as reunioes e os
-// planejadores continuam so com os eventos do app.
+// 10 dias usam eventosDoPainel(). As obrigatorias e as reunioes usam os
+// eventos do app com o caderno (eventosComCaderno()), sem o formulario; os
+// planejadores, so os planejadores.
 
-import { carregarFormularioSocial, carregarPlanejadoresDivisoes, recarregarEventos, salvarOuAvisar } from '../dados/carregar.js';
+import { carregarFormularioSocial, carregarPainelSocial, carregarPlanejadoresDivisoes, recarregarEventos, salvarOuAvisar } from '../dados/carregar.js';
 import { DIAS_SEMANA_LETRA, MESES_ABREV, NOMES_MESES, corTipoEvento, emojiTipoEvento, escopoPorChave, escoposNaOrdemOficial } from '../nucleo/config.js';
-import { genId, state } from '../nucleo/estado.js';
+import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
 import { copiarTexto, dataISOdeBR, diaDaSemana, escapeHtml, formatDataBR, hexParaRgba, hojeISO, mostrarAviso } from '../nucleo/util.js';
-import { soAtivos } from '../dominio/movimentos.js';
-import { paramsDeEvento } from '../fila/presenca.js';
 import { construirGradeCalendario } from '../dominio/estatisticas.js';
 import { valeParaAsDivisoes } from '../dominio/obrigatoriedades.js';
 import { quandoEOnde, situacaoPorChave } from '../dominio/acoes-sociais.js';
-import { chamadaParaGuardar } from '../dominio/convocacao.js';
-import { ESTADOS_SOCIAL, TIPO_REUNIAO, TIPO_SOCIAL, chaveDoMes, convocadosDaReuniao, doFormulario, ehDoPainel, ehReuniaoDosSociais, juntarComFormulario, reunioesSociaisDoMes, cumpriu, foiRealizada, gradeDoAno, gradePlanejadores, obrigatoriasDoAno, periodoDecendial, planejadoresDoMes, periodoVizinho, quadroDoMes, relatorioDecendial, rotuloDoDecendio, textoChamadoSocial, textoPrazoObrigatoria, textoRelatorioDecendial } from '../dominio/painel-social.js';
+import { ESTADOS_SOCIAL, TIPO_REUNIAO, TIPO_SOCIAL, ataParaWhatsApp, chaveDoMes, doCaderno, doFormulario, ehDoPainel, ehReuniaoDosSociais, eventoAntigoDoPainel, juntarComCaderno, juntarComFormulario, reunioesSociaisDoMes, cumpriu, foiRealizada, gradeDoAno, gradePlanejadores, obrigatoriasDoAno, periodoDecendial, planejadoresDoMes, periodoVizinho, quadroDoMes, relatorioDecendial, rotuloDoDecendio, textoChamadoSocial, textoPrazoObrigatoria, textoRelatorioDecendial } from '../dominio/painel-social.js';
 
 const COR_SOCIAL = corTipoEvento(TIPO_SOCIAL);
 const COR_REUNIAO = corTipoEvento(TIPO_REUNIAO);
@@ -52,8 +51,11 @@ function mesOlhado() {
   };
 }
 
-// Os eventos do app + o formulario oficial, sem repetir (juntarComFormulario).
-function eventosDoPainel() { return juntarComFormulario(state.events, state.formSocial, hojeISO()); }
+// Os eventos do app + o caderno do Painel, sem repetir (juntarComCaderno).
+function eventosComCaderno() { return juntarComCaderno(state.events, state.painelRegistros, hojeISO()); }
+
+// ... + o formulario oficial, sem repetir (juntarComFormulario).
+function eventosDoPainel() { return juntarComFormulario(eventosComCaderno(), state.formSocial, hojeISO()); }
 
 function quadro() {
   const { ano, mes } = mesOlhado();
@@ -90,17 +92,50 @@ function cardFormulario() {
   `;
 }
 
-// A marca de cada acao no Painel: veio do formulario, esta nos dois, ou foi
-// feita no app e ninguem mandou o formulario.
+// As marcas de cada acao no Painel: de onde ela veio (o seu registro, o
+// formulario, os dois) ou o aviso de que ninguem mandou o formulario.
 function marcaFormulario(ev) {
-  if (doFormulario(ev)) return `<div class="painel-social-detalhe painel-social-marca">📋 Do formulário${ev.formulario.social ? ` · ${escapeHtml(ev.formulario.social)}` : ''}</div>`;
-  if (ev.formulario) return '<div class="painel-social-detalhe painel-social-marca">📋 Também no formulário</div>';
-  if (ev.semFormulario) return `<div class="painel-social-detalhe painel-social-marca" style="color:${COR_ATENCAO};">⚠️ Sem formulário enviado</div>`;
+  const marcas = [];
+  if (doCaderno(ev)) marcas.push('📝 Seu registro');
+  else if (ev.registro) marcas.push('📝 Também no seu registro');
+  if (doFormulario(ev)) marcas.push(`📋 Do formulário${ev.formulario.social ? ` · ${escapeHtml(ev.formulario.social)}` : ''}`);
+  else if (ev.formulario) marcas.push('📋 Também no formulário');
+  const aviso = ev.semFormulario ? `<div class="painel-social-detalhe painel-social-marca" style="color:${COR_ATENCAO};">⚠️ Sem formulário enviado</div>` : '';
+  return (marcas.length ? `<div class="painel-social-detalhe painel-social-marca">${marcas.join(' · ')}</div>` : '') + aviso;
+}
+
+// Tocar abre o evento - menos o que so existe no formulario ou no caderno,
+// que nao sao eventos.
+function ehEventoDoApp(ev) { return !doFormulario(ev) && !doCaderno(ev); }
+function abrirEvento(ev) { return ehEventoDoApp(ev) ? `data-action="open-event" data-id="${escapeHtml(ev.id)}"` : ''; }
+
+// O cartao do caderno: lendo, ou o erro (o Painel segue com o resto).
+function avisoDoCaderno() {
+  if (state.painelRegistrosCarregando && !state.painelRegistros) return '<div class="painel-social-busca no-print">🔄 Lendo os seus registros…</div>';
+  if (state.painelRegistrosErro) {
+    return `
+      <div class="alert" style="margin-bottom:12px;">
+        <div class="alert-msg">Não consegui ler os seus registros do Painel (${escapeHtml(state.painelRegistrosErro)}).</div>
+        <button class="btn secondary block" data-action="painel-social-caderno-ler" style="margin-top:8px;">Tentar de novo</button>
+      </div>
+    `;
+  }
   return '';
 }
 
-// Tocar abre o evento - menos a acao que so existe no formulario.
-function abrirEvento(ev) { return doFormulario(ev) ? '' : `data-action="open-event" data-id="${escapeHtml(ev.id)}"`; }
+// Os eventos que o ➕ criava ate 07/12/2026 aparecem no app inteiro. Este
+// cartao traz todos pro caderno de uma vez e apaga os eventos.
+function cardMigrar() {
+  const antigos = state.events.filter(eventoAntigoDoPainel);
+  if (!antigos.length) return '';
+  return `
+    <div class="card no-print" style="border-color:${COR_ATENCAO};">
+      <div class="painel-titulo" style="margin:0 0 4px;">📦 ${antigos.length} ${antigos.length === 1 ? 'registro antigo' : 'registros antigos'} do Painel</div>
+      <div class="painel-social-detalhe">Criados pelo ➕ antes de 07/12, ainda como eventos: aparecem no calendário, na tela inicial e no resto do app. Trazer pro Painel tira eles de lá (e os convocados junto) e deixa só aqui, com os mesmos dados${antigos.some(ehReuniaoDosSociais) ? ' e a ATA' : ''}.</div>
+      <button class="btn block" style="margin-top:10px;" data-action="painel-social-migrar" ${state.painelSocialMigrando || !state.painelRegistros ? 'disabled' : ''}>${state.painelSocialMigrando ? 'Trazendo…' : '📦 Trazer pro Painel'}</button>
+    </div>
+  `;
+}
 
 function avisoDaBusca() {
   return `
@@ -119,9 +154,11 @@ export function renderAdminPainelSocial() {
   if (state.adminTab === 'painel-social-planejadores') return renderPlanejadores();
   const { ano, mes } = mesOlhado();
   const q = quadro();
-  const reunioes = reunioesSociaisDoMes(state.events, chaveDoMes(ano, mes));
+  const reunioes = reunioesSociaisDoMes(eventosComCaderno(), chaveDoMes(ano, mes));
   return `
     ${avisoDaBusca()}
+    ${avisoDoCaderno()}
+    ${cardMigrar()}
     ${cardFormulario()}
     <div class="pc-colunas"><div>
     <div class="card calendario-card">
@@ -130,10 +167,10 @@ export function renderAdminPainelSocial() {
         <div class="calendario-titulo">${NOMES_MESES[mes]} de ${ano}</div>
         <button class="btn ghost" data-action="painel-social-mes" data-value="1" aria-label="Próximo mês">›</button>
       </div>
-      ${calendario(ano, mes, q.acoes.concat(reunioes), obrigatoriasDoAno(state.events, ano, hojeISO()))}
+      ${calendario(ano, mes, q.acoes.concat(reunioes), obrigatoriasDoAno(eventosComCaderno(), ano, hojeISO()))}
       <div class="painel-social-legenda">🤝 Ações Sociais · 📊 reuniões dos sociais · o nome no dia é de quem marcou · tracejado = obrigatória do Regional ainda sem evento</div>
     </div>
-    ${state.painelSocialForm ? formularioRegistrar() : '<button class="btn block no-print" style="margin-bottom:14px;" data-action="painel-social-form-abrir">➕ Registrar evento</button>'}
+    ${state.painelSocialForm ? formularioRegistrar() : '<button class="btn block no-print" style="margin-bottom:14px;" data-action="painel-social-form-abrir">➕ Registrar</button>'}
     ${listaDoMes(q)}
     ${listaDeReunioes(reunioes, q.nomeMes)}
     </div><div>
@@ -205,7 +242,7 @@ function listaDoMes(q) {
               <div class="painel-social-acao-corpo">
                 <div class="member-name">${escapeHtml(ev.nome)}</div>
                 <div class="painel-social-detalhe">${escapeHtml(diaHora)} · <b>${escapeHtml(nomeCurto(ev.categoria))}</b></div>
-                ${doFormulario(ev) && ev.outros ? `<div class="painel-social-detalhe" style="white-space:pre-wrap;">↳ ${escapeHtml(ev.outros)}</div>` : ''}
+                ${!ehEventoDoApp(ev) && ev.outros ? `<div class="painel-social-detalhe" style="white-space:pre-wrap;">↳ ${escapeHtml(ev.outros)}</div>` : ''}
                 ${marcaFormulario(ev)}
               </div>
               <span class="painel-social-pilula ${foiRealizada(ev) ? 'realizada' : 'marcada'}">${e.emoji} ${e.rotulo}</span>
@@ -218,18 +255,19 @@ function listaDoMes(q) {
   `;
 }
 
-// ✏️ Editar e 🗑️ Excluir, so no que nasceu no Painel (ehDoPainel). Excluir
-// pede o segundo toque, como no Eventos.
+// ✏️ Editar e 🗑️ Excluir, so no que esta no caderno (ehDoPainel) - mesmo
+// quando ele se juntou a uma Acao Social do app: os botoes mexem so no seu
+// registro, nunca no evento da divisao. Excluir pede o segundo toque.
 function botoesDoPainel(ev) {
   if (!ehDoPainel(ev)) return '';
-  if (state.painelSocialExcluir === ev.id) {
-    const reuniao = ehReuniaoDosSociais(ev);
+  const r = ev.registro;
+  if (state.painelSocialExcluir === r.id) {
     return `
       <div class="alert no-print" style="margin:6px 0 10px;">
-        <div class="alert-title">Excluir "${escapeHtml(ev.nome)}"?</div>
-        <div class="alert-msg">Apaga o evento${ev.memberIds.length ? ' e as respostas dos convocados' : ''}${reuniao && ev.chamada.ata ? ', junto com a ATA' : ''}. Não dá para desfazer.</div>
+        <div class="alert-title">Excluir "${escapeHtml(r.nome)}"?</div>
+        <div class="alert-msg">Apaga o seu registro${r.oQue === 'reuniao' && r.ata ? ', junto com a ATA' : ''}${doCaderno(ev) ? '' : '. O evento da divisão continua'}. Não dá para desfazer.</div>
         <div class="row-gap" style="margin-top:10px;">
-          <button class="btn danger" data-action="painel-social-excluir" data-id="${escapeHtml(ev.id)}">Sim, excluir</button>
+          <button class="btn danger" data-action="painel-social-excluir" data-id="${escapeHtml(r.id)}">Sim, excluir</button>
           <button class="btn secondary" data-action="painel-social-excluir-cancelar">Cancelar</button>
         </div>
       </div>
@@ -237,8 +275,32 @@ function botoesDoPainel(ev) {
   }
   return `
     <div class="painel-social-botoes no-print">
-      <button class="btn ghost" data-action="painel-social-editar" data-id="${escapeHtml(ev.id)}">✏️ Editar</button>
-      <button class="btn ghost" data-action="painel-social-excluir-pedir" data-id="${escapeHtml(ev.id)}">🗑️ Excluir</button>
+      ${r.oQue === 'reuniao' ? `<button class="btn ghost" data-action="painel-social-ata-abrir" data-id="${escapeHtml(r.id)}">📝 ATA${r.ata ? ' ✓' : ''}</button>` : ''}
+      <button class="btn ghost" data-action="painel-social-editar" data-id="${escapeHtml(r.id)}">✏️ Editar</button>
+      <button class="btn ghost" data-action="painel-social-excluir-pedir" data-id="${escapeHtml(r.id)}">🗑️ Excluir</button>
+    </div>
+    ${state.painelAtaAberta === r.id ? caixaDaAta(r) : ''}
+  `;
+}
+
+// 📝 A ATA da reuniao (18/11/2026; no Painel desde 07/12/2026): so o
+// Social Regional le e escreve, aqui. 📋 copia pro WhatsApp com o nome e a
+// data no topo. Digitar nao redesenha (atualizarCampoPainelSocial).
+function textoDaAta(r) {
+  return state.painelAtaRascunho && state.painelAtaRascunho.id === r.id ? state.painelAtaRascunho.texto : (r.ata || '');
+}
+
+function caixaDaAta(r) {
+  const texto = textoDaAta(r);
+  const mudou = texto.trim() !== (r.ata || '').trim();
+  return `
+    <div class="no-print" style="margin:6px 0 12px;">
+      <textarea id="painel-ata-texto" data-psata="${escapeHtml(r.id)}" rows="10" style="width:100%;"
+        placeholder="Presentes, pauta, decisões, próximos passos…">${escapeHtml(texto)}</textarea>
+      <div class="row-gap" style="margin-top:8px;">
+        <button class="btn" style="flex:1;" data-action="painel-social-ata-salvar" data-id="${escapeHtml(r.id)}" ${state.painelAtaSalvando ? 'disabled' : ''}>${state.painelAtaSalvando ? 'Salvando…' : (mudou || !r.ata ? '💾 Salvar ATA' : '✓ ATA salva')}</button>
+        <button class="btn secondary" style="flex:1;" data-action="painel-social-ata-copiar" data-id="${escapeHtml(r.id)}" ${texto.trim() ? '' : 'disabled'}>📋 WhatsApp</button>
+      </div>
     </div>
   `;
 }
@@ -249,7 +311,7 @@ function listaDeReunioes(reunioes, nomeMes) {
   return `
     <div class="rotulo-secao">Reuniões dos sociais de ${escapeHtml(nomeMes)} · ${reunioes.length}</div>
     <div class="card" style="padding:4px 16px;">
-      ${reunioes.map(ev => linhaDoRelatorio(ev, `${ev.memberIds.length} ${ev.memberIds.length === 1 ? 'convocado' : 'convocados'}`, true)).join('')}
+      ${reunioes.map(ev => linhaDoRelatorio(ev, ev.endereco || '', true)).join('')}
     </div>
   `;
 }
@@ -331,9 +393,9 @@ function linhaObrigatoria(s) {
   } else {
     detalhe = `${escapeHtml(dataTexto)}${s.ob.dataSugerida ? ' (data sugerida)' : ''} · ainda sem evento`;
   }
-  const acao = s.evento
+  const acao = s.evento && ehEventoDoApp(s.evento)
     ? `data-action="open-event" data-id="${escapeHtml(s.evento.id)}"`
-    : `data-action="painel-social-ir-mes" data-value="${Number(s.referencia.slice(5, 7)) - 1}"`;
+    : `data-action="painel-social-ir-mes" data-value="${Number(s.data.slice(5, 7)) - 1}"`;
   const prazo = textoPrazoObrigatoria(s);
   return `
     <div class="aviso-linha" style="border-left-color:${cor}; height:auto; min-height:58px; padding:8px 12px;" ${acao}>
@@ -349,7 +411,7 @@ function linhaObrigatoria(s) {
 }
 
 function cardObrigatorias(ano) {
-  const lista = obrigatoriasDoAno(state.events, ano, hojeISO());
+  const lista = obrigatoriasDoAno(eventosComCaderno(), ano, hojeISO());
   const ok = lista.filter(s => cumpriu(s.estado)).length;
   const faltam = lista.filter(s => s.estado === 'pendente' || s.estado === 'nao-fez');
   const cor = !faltam.length ? COR_OK : faltam.some(s => s.estado === 'nao-fez' || s.urgente) ? COR_URGENTE : COR_ATENCAO;
@@ -360,7 +422,7 @@ function cardObrigatorias(ano) {
         <div style="font-size:12px; font-weight:600; color:${cor};">${faltam.length ? '⚠️' : '✅'} ${ok} de ${lista.length} com Ação Social do Regional</div>
       </div>
       ${lista.map(linhaObrigatoria).join('')}
-      <div class="painel-social-rodape">Conta a Ação Social marcada no escopo Regional perto da data (Páscoa: até 30 dias antes; as outras: o mês inteiro). Tocar abre o evento, ou o mês dele.</div>
+      <div class="painel-social-rodape">Conta a Ação Social do Regional perto da data, do app ou do seu registro (Páscoa: até 30 dias antes; as outras: o mês inteiro). Tocar abre o evento, ou o mês dele.</div>
     </div>
   `;
 }
@@ -555,86 +617,43 @@ function renderPlanejadores() {
   `;
 }
 
-// ---------- registrar uma Acao Social pelo Painel ----------
-//
-// O Social Regional cria a Acao Social de qualquer divisao (ou do Regional)
-// daqui, sem entrar em cada uma: o evento nasce com a categoria da divisao
-// escolhida, igual ao que ela mesma criaria - aparece no calendario geral,
-// no da divisao e aqui. O PIN do Regional abre qualquer divisao no
-// servidor, entao o Code.gs nao muda.
-//   - "Detalhes da acao social" vai no campo de observacoes do evento.
-//   - Quem e convocado: a divisao inteira (os ativos) ou ninguem (so o
-//     registro). "Ja aconteceu" cria o evento ja encerrado e SEMPRE sem
-//     convocados: encerrar com gente convocada faria todo mundo que nao
-//     respondeu virar falta (Infracional).
-//
-// Desde 13/11/2026 o mesmo formulario marca tambem a 📊 Reuniao dos sociais
-// (ver dominio/painel-social.js): sempre do Regional, so marcada, e quem e
-// convocado sao o Social Regional e o Social de cada divisao - todos vem
-// marcados e da pra desmarcar.
+// ---------- registrar no caderno do Painel ----------
+
+// O Social Regional anota a Acao Social de qualquer divisao (ou do Regional)
+// ou a 📊 Reuniao dos sociais, sem entrar em lugar nenhum. Desde 07/12/2026
+// e um registro do caderno (aba PainelSocial), nao um evento: fica so aqui,
+// sem convocado (decisao do Social Regional - o Painel e o controle dele).
+//   - "Detalhes da acao social" / a pauta vao em `detalhes`.
+//   - Acao Social: 📅 marcada ou 🏁 ja aconteceu; a data que passou conta
+//     como realizada (registroComoEvento).
+//   - Reuniao: sempre do Regional; a ATA se escreve na lista do mes.
+//   - O ✏️ Editar troca tudo, ate a divisao.
 
 function formVazio() {
-  return { oQue: 'acao', categoria: '', nome: '', detalhes: '', data: '', horario: '', local: '', convocar: 'divisao', situacao: 'marcada', convocados: [], erro: '' };
+  return { oQue: 'acao', categoria: '', nome: '', detalhes: '', data: '', horario: '', local: '', situacao: 'marcada', erro: '' };
 }
 
 const NOME_PADRAO_REUNIAO = 'Reunião dos Sociais';
 
-// O ✏️ Editar (04/12/2026): o mesmo formulario, preenchido com o evento.
-// `editando` e o id. A divisao e o "o que vai ser" nao mudam; na Acao
-// Social os convocados ficam como estao (ninguem perde a resposta).
-function formDoEvento(ev) {
-  const reuniao = ehReuniaoDosSociais(ev);
-  return { ...formVazio(), editando: ev.id, oQue: reuniao ? 'reuniao' : 'acao', categoria: ev.categoria || '',
-    nome: ev.nome || '', detalhes: ev.outros || '', data: ev.data ? formatDataBR(ev.data) : '', horario: ev.horario || '',
-    local: (ev.chamada && ev.chamada.destino) || ev.endereco || '',
-    situacao: foiRealizada(ev) ? 'realizada' : 'marcada', convocados: reuniao ? [...ev.memberIds] : [] };
-}
-
-function convocaveis(categoria) {
-  if (!categoria) return [];
-  if (categoria === 'regional') return soAtivos(state.roster);
-  const nome = escopoPorChave(categoria).nome;
-  return soAtivos(state.roster.filter(m => m.divisao === nome));
+// O ✏️ Editar: o mesmo formulario, preenchido com o registro. `editando` e o id.
+function formDoRegistro(r) {
+  return { ...formVazio(), editando: r.id, oQue: r.oQue === 'reuniao' ? 'reuniao' : 'acao', categoria: r.divisao || '',
+    nome: r.nome || '', detalhes: r.detalhes || '', data: r.data ? formatDataBR(r.data) : '', horario: r.horario || '',
+    local: r.local || '', situacao: r.situacao === 'realizada' ? 'realizada' : 'marcada' };
 }
 
 function chip(acao, valor, ativo, texto) {
   return `<button class="chip-option ${ativo ? 'active' : ''}" data-action="${acao}" data-value="${escapeHtml(valor)}">${texto}</button>`;
 }
 
-// A lista de quem a reuniao convoca, com a caixinha de cada um e o aviso
-// das divisoes sem Social cadastrado.
-function convocadosDaReuniaoNoForm(f) {
-  const { membros, semSocial } = convocadosDaReuniao(state.roster);
-  const marcados = new Set(f.convocados);
-  return `
-    <div class="field">
-      <label>Quem é convocado (${marcados.size} de ${membros.length})</label>
-      ${membros.length ? membros.map(({ membro: m, escopo }) => `
-        <div class="checkbox-row">
-          <input type="checkbox" id="psf-m-${escapeHtml(m.id)}" data-psf-membro="${escapeHtml(m.id)}" ${marcados.has(m.id) ? 'checked' : ''}>
-          <label for="psf-m-${escapeHtml(m.id)}" style="margin:0; font-size:14.5px; color:var(--text);">${escapeHtml(m.nome)} <span style="color:var(--text-muted); font-size:12.5px;">· ${escapeHtml(m.cargo)} · ${escapeHtml(nomeCurto(escopo.chave))}</span></label>
-        </div>
-      `).join('') : '<div class="painel-social-detalhe">Ninguém com o cargo Social cadastrado ainda.</div>'}
-      ${semSocial.map(e => `<div class="painel-social-detalhe" style="color:${COR_ATENCAO};">⚠️ ${escapeHtml(nomeCurto(e.chave))} sem ${e.chave === 'regional' ? 'Social Regional' : 'Social'} cadastrado</div>`).join('')}
-      ${semSocial.length ? '<div class="painel-social-detalhe">O cargo se acerta em Membros, no cadastro do integrante.</div>' : ''}
-    </div>
-  `;
-}
-
 function camposAcao(f) {
   const jaFoi = f.situacao === 'realizada';
-  const n = convocaveis(f.categoria).length;
-  const antigo = f.editando ? state.events.find(ev => ev.id === f.editando) : null;
   return `
     <div class="field">
       <label>De quem é a ação</label>
-      ${f.editando ? `
-        <div class="painel-social-detalhe"><b>${escapeHtml(nomeCurto(f.categoria))}</b> · a divisão não muda no Editar. Se foi registrada na divisão errada, exclua e registre de novo.</div>
-      ` : `
-        <div class="painel-social-chips">
-          ${escoposNaOrdemOficial().map(e => chip('painel-social-form-divisao', e.chave, f.categoria === e.chave, escapeHtml(nomeCurto(e.chave)))).join('')}
-        </div>
-      `}
+      <div class="painel-social-chips">
+        ${escoposNaOrdemOficial().map(e => chip('painel-social-form-divisao', e.chave, f.categoria === e.chave, escapeHtml(nomeCurto(e.chave)))).join('')}
+      </div>
     </div>
     <div class="field"><label>Nome</label><input type="text" maxlength="120" data-psf="nome" value="${escapeHtml(f.nome)}" placeholder="Ex: Ação Social - Arrecadação de alimentos"></div>
     <div class="field"><label>Detalhes da ação social</label><textarea rows="3" maxlength="600" data-psf="detalhes" placeholder="O que foi feito, para quem, quanto arrecadou…">${escapeHtml(f.detalhes)}</textarea></div>
@@ -645,21 +664,6 @@ function camposAcao(f) {
         ${chip('painel-social-form-situacao', 'marcada', !jaFoi, '📅 Marcada (vai acontecer)')}
         ${chip('painel-social-form-situacao', 'realizada', jaFoi, '🏁 Já aconteceu')}
       </div>
-    </div>
-    <div class="field">
-      <label>Quem fica convocado</label>
-      ${antigo ? `
-        <div class="painel-social-detalhe">${antigo.memberIds.length
-          ? `👥 Continuam os ${antigo.memberIds.length} convocados, com as respostas que já deram.${jaFoi && !foiRealizada(antigo) ? ' Ao salvar como 🏁 Já aconteceu, o evento é encerrado.' : ''}`
-          : '📝 Ninguém: a ação está só como registro.'}</div>
-      ` : jaFoi ? `
-        <div class="painel-social-detalhe">📝 Ninguém: a ação já aconteceu, então ela entra só como registro. Se a divisão quiser marcar quem foi, ela convoca e encerra pelo Eventos dela.</div>
-      ` : `
-        <div class="painel-social-chips">
-          ${chip('painel-social-form-convocar', 'divisao', f.convocar === 'divisao', `👥 ${f.categoria === 'regional' ? 'Todos da RJ4' : 'A divisão inteira'}${f.categoria ? ` (${n})` : ''}`)}
-          ${chip('painel-social-form-convocar', 'registro', f.convocar === 'registro', '📝 Ninguém (só registro)')}
-        </div>
-      `}
     </div>
   `;
 }
@@ -676,11 +680,10 @@ function camposQuando(f) {
 
 function camposReuniao(f) {
   return `
-    <div class="painel-social-detalhe" style="margin-bottom:10px;">📊 Do Regional · fora do Rank de Presença · não vale pela Reunião do mês das divisões</div>
+    <div class="painel-social-detalhe" style="margin-bottom:10px;">📊 Do Regional · não vale pela Reunião do mês das divisões · a ATA se escreve na lista do mês</div>
     <div class="field"><label>Nome</label><input type="text" maxlength="120" data-psf="nome" value="${escapeHtml(f.nome)}" placeholder="${NOME_PADRAO_REUNIAO}"></div>
     <div class="field"><label>Pauta</label><textarea rows="3" maxlength="600" data-psf="detalhes" placeholder="O que vai ser tratado na reunião…">${escapeHtml(f.detalhes)}</textarea></div>
     ${camposQuando(f)}
-    ${convocadosDaReuniaoNoForm(f)}
   `;
 }
 
@@ -689,7 +692,8 @@ function formularioRegistrar() {
   const reuniao = f.oQue === 'reuniao';
   return `
     <div class="card no-print" id="painel-social-form">
-      <div class="painel-titulo">${f.editando ? `✏️ Editar ${reuniao ? 'reunião dos sociais' : 'Ação Social'}` : '➕ Registrar evento'}</div>
+      <div class="painel-titulo">${f.editando ? `✏️ Editar ${reuniao ? 'reunião dos sociais' : 'Ação Social'}` : '➕ Registrar'}</div>
+      <div class="painel-social-detalhe" style="margin-bottom:10px;">📝 Fica só aqui no Painel: não vira evento, não convoca ninguém e não aparece no resto do app.</div>
       ${f.editando ? '' : `
         <div class="field">
           <label>O que vai ser</label>
@@ -710,96 +714,47 @@ function formularioRegistrar() {
 }
 
 // Os campos de texto so lembram (sem redesenhar), senao o teclado fecharia.
-// A caixinha de um convocado da reuniao tambem: so liga/desliga o id.
+// A caixa da ATA tambem.
 export function atualizarCampoPainelSocial(el) {
-  if (!el.dataset || !state.painelSocialForm) return false;
-  const membro = el.dataset.psfMembro;
-  if (membro) {
-    const f = state.painelSocialForm;
-    const outros = f.convocados.filter(id => id !== membro);
-    f.convocados = el.checked ? [...outros, membro] : outros;
+  if (!el.dataset) return false;
+  if (el.dataset.psata) {
+    state.painelAtaRascunho = { id: el.dataset.psata, texto: el.value };
     return true;
   }
   const chave = el.dataset.psf;
-  if (!chave) return false;
+  if (!chave || !state.painelSocialForm) return false;
   state.painelSocialForm[chave] = el.value;
   return true;
 }
 
-// O evento que o formulario cria - ou o erro que impede. `antigo` e o
-// evento que o ✏️ Editar esta corrigindo: dele ficam a divisao, os
-// convocados da Acao Social e o resto da chamada (a ATA, os P.E.).
-export function eventoDoFormulario(f, id, antigo) {
+// O registro que o formulario grava - ou o erro que impede. `antigo` e o
+// registro que o ✏️ Editar esta corrigindo (a ATA dele fica).
+export function registroDoFormulario(f, antigo) {
   const data = dataISOdeBR(f.data);
-  const chamadaAntiga = antigo && antigo.chamada && typeof antigo.chamada === 'object' ? antigo.chamada : {};
-  if (f.oQue === 'reuniao') {
-    if (!data) return { erro: 'A data precisa estar completa (dd/mm/aaaa).' };
-    if (!f.convocados.length) return { erro: 'Marque pelo menos um social pra convocar.' };
-    const local = f.local.trim();
-    return {
-      evento: {
-        id, nome: f.nome.trim() || NOME_PADRAO_REUNIAO, data, horario: f.horario || '', endereco: local, outros: f.detalhes.trim(),
-        tipo: TIPO_REUNIAO, categoria: 'regional', status: antigo ? antigo.status || 'ativo' : 'ativo', memberIds: [...f.convocados],
-        chamada: chamadaParaGuardar({ pes: [], ...chamadaAntiga, destino: local, dispensaObrigatoriedade: false, reuniaoSociais: true, foraDoRank: true }),
-      },
-    };
-  }
-  if (antigo) {
-    if (!f.nome.trim()) return { erro: 'Escreva o nome da ação.' };
-    if (!data) return { erro: 'A data precisa estar completa (dd/mm/aaaa).' };
-    const local = f.local.trim();
-    return {
-      evento: {
-        id, nome: f.nome.trim(), data, horario: f.horario || '', endereco: local, outros: f.detalhes.trim(),
-        tipo: TIPO_SOCIAL, categoria: antigo.categoria, status: f.situacao === 'realizada' ? 'encerrado' : 'ativo',
-        memberIds: [...antigo.memberIds],
-        chamada: chamadaParaGuardar({ pes: [], ...chamadaAntiga, destino: local, foraDoRank: true }),
-      },
-    };
-  }
-  if (!f.categoria) return { erro: 'Escolha de quem é a ação (a divisão ou o Regional).' };
-  if (!f.nome.trim()) return { erro: 'Escreva o nome da ação.' };
+  const reuniao = f.oQue === 'reuniao';
+  if (!reuniao && !f.categoria) return { erro: 'Escolha de quem é a ação (a divisão ou o Regional).' };
+  if (!reuniao && !f.nome.trim()) return { erro: 'Escreva o nome da ação.' };
   if (!data) return { erro: 'A data precisa estar completa (dd/mm/aaaa).' };
-  const jaFoi = f.situacao === 'realizada';
-  const local = f.local.trim();
   return {
-    evento: {
-      id, nome: f.nome.trim(), data, horario: f.horario || '', endereco: local, outros: f.detalhes.trim(),
-      tipo: TIPO_SOCIAL, categoria: f.categoria, status: jaFoi ? 'encerrado' : 'ativo',
-      memberIds: !jaFoi && f.convocar === 'divisao' ? convocaveis(f.categoria).map(m => m.id) : [],
-      // Tudo que nasce no Painel fica fora das estatisticas do app (decisao do
-      // Social Regional, 13/11/2026) - a metrica dos sociais e dele, por
-      // fora. A acao continua contando no Painel e nas obrigatorias.
-      chamada: chamadaParaGuardar({ destino: local, pes: [], foraDoRank: true }),
+    registro: {
+      id: antigo ? antigo.id : '', oQue: reuniao ? 'reuniao' : 'acao', divisao: reuniao ? 'regional' : f.categoria,
+      nome: f.nome.trim() || (reuniao ? NOME_PADRAO_REUNIAO : ''), data, horario: f.horario || '', local: f.local.trim(),
+      detalhes: f.detalhes.trim(), situacao: reuniao ? 'marcada' : (f.situacao === 'realizada' ? 'realizada' : 'marcada'),
+      ata: antigo ? antigo.ata || '' : '', eventoOrigem: antigo ? antigo.eventoOrigem || '' : '',
     },
   };
 }
 
-// ---------- acoes ----------
-
-// O Salvar do ✏️ Editar: o mesmo eventoSalvar do Eventos, com a chamada por
-// POST. Os convocados vao junto (membroIds), entao a planilha nao mexe em
-// quem ja estava - so na reuniao, se alguem foi marcado ou desmarcado.
-async function salvarEdicao(f) {
-  const antigo = state.events.find(ev => ev.id === f.editando);
-  if (!antigo) { state.painelSocialForm = null; return render(); }
-  const r = eventoDoFormulario(f, antigo.id, antigo);
-  if (r.erro) { state.painelSocialForm = { ...f, erro: r.erro }; return render(); }
-  state.painelSocialSalvando = true;
-  render();
-  const ok = await salvarOuAvisar('eventoSalvar', { ...paramsDeEvento(r.evento), chamada: r.evento.chamada }, { post: true });
-  state.painelSocialSalvando = false;
-  if (!ok) return render();
-  state.events = state.events.map(ev => ev.id === antigo.id ? { ...ev, ...r.evento } : ev);
-  // Encerrar converte quem nao respondeu (o Code.gs faz o mesmo); as
-  // respostas guardadas saem, pra serem buscadas de novo ao abrir.
-  if (r.evento.status !== antigo.status) delete state.reportData[antigo.id];
-  state.painelSocialForm = null;
-  state.painelSocialAno = Number(r.evento.data.slice(0, 4));
-  state.painelSocialMes = Number(r.evento.data.slice(5, 7)) - 1;
-  render();
-  mostrarAviso(`✅ "${r.evento.nome}" atualizado`);
+// O que vai pra planilha: o registro sem a ATA (que tem o proprio Salvar) e
+// sem o "Evento de origem" (que so a migracao escreve).
+function paramsDoRegistro(r) {
+  return { id: r.id, oQue: r.oQue, divisao: r.divisao, nome: r.nome, data: r.data, horario: r.horario,
+    local: r.local, detalhes: r.detalhes, situacao: r.situacao };
 }
+
+function registroPorId(id) { return (state.painelRegistros || []).find(r => r.id === id) || null; }
+
+// ---------- acoes ----------
 
 export const acoes = {
   'painel-social-mes': async (id, target, action, e) => {
@@ -817,20 +772,17 @@ export const acoes = {
   },
   'painel-social-chamado': async (id, target, action, e) => copiarTexto(textoChamadoSocial(quadro())),
   'painel-social-atualizar': async (id, target, action, e) => recarregarEventos(),
+  'painel-social-caderno-ler': async (id, target, action, e) => carregarPainelSocial(),
   'relatorio-social-periodo': async (id, target, action, e) => {
     state.relatorioSocialInicio = periodoVizinho(periodoOlhado(), Number(target.dataset.value)).inicio;
     return render();
   },
   'painel-social-form-abrir': async (id, target, action, e) => { state.painelSocialForm = formVazio(); return render(); },
   'painel-social-form-fechar': async (id, target, action, e) => { state.painelSocialForm = null; return render(); },
-  // Trocar entre Acao Social e Reuniao: a reuniao ja vem com todos os
-  // sociais marcados (e o nome padrao, se ainda nao tem nome).
   'painel-social-form-oque': async (id, target, action, e) => {
     const f = state.painelSocialForm;
     if (!f) return;
-    const oQue = target.dataset.value === 'reuniao' ? 'reuniao' : 'acao';
-    state.painelSocialForm = { ...f, oQue, erro: '',
-      convocados: oQue === 'reuniao' ? convocadosDaReuniao(state.roster).membros.map(x => x.membro.id) : [] };
+    state.painelSocialForm = { ...f, oQue: target.dataset.value === 'reuniao' ? 'reuniao' : 'acao', erro: '' };
     return render();
   },
   'painel-social-form-divisao': async (id, target, action, e) => {
@@ -841,15 +793,11 @@ export const acoes = {
     if (state.painelSocialForm) state.painelSocialForm = { ...state.painelSocialForm, situacao: target.dataset.value, erro: '' };
     return render();
   },
-  'painel-social-form-convocar': async (id, target, action, e) => {
-    if (state.painelSocialForm) state.painelSocialForm = { ...state.painelSocialForm, convocar: target.dataset.value, erro: '' };
-    return render();
-  },
   'painel-social-editar': async (id, target, action, e) => {
-    const ev = state.events.find(x => x.id === id);
-    if (!ev || !ehDoPainel(ev)) return;
+    const r = registroPorId(id);
+    if (!r) return;
     state.painelSocialExcluir = null;
-    state.painelSocialForm = formDoEvento(ev);
+    state.painelSocialForm = formDoRegistro(r);
     render();
     const form = document.getElementById('painel-social-form');
     if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -857,41 +805,84 @@ export const acoes = {
   'painel-social-excluir-pedir': async (id, target, action, e) => { state.painelSocialExcluir = id; return render(); },
   'painel-social-excluir-cancelar': async (id, target, action, e) => { state.painelSocialExcluir = null; return render(); },
   'painel-social-excluir': async (id, target, action, e) => {
-    const ev = state.events.find(x => x.id === id);
-    if (!ev || !ehDoPainel(ev)) return;
+    const r = registroPorId(id);
+    if (!r) return;
     state.painelSocialExcluir = null;
-    // Igual ao Excluir do Eventos: sai da tela na hora; se a planilha
-    // recusar, o salvarOuAvisar avisa e busca de novo.
-    state.events = state.events.filter(x => x.id !== id);
-    delete state.reportData[id];
     if (state.painelSocialForm && state.painelSocialForm.editando === id) state.painelSocialForm = null;
+    if (state.painelAtaAberta === id) state.painelAtaAberta = null;
+    state.painelSocialSalvando = true;
     render();
-    const ok = await salvarOuAvisar('eventoRemover', { id });
-    if (ok) mostrarAviso(`🗑️ "${ev.nome}" excluído`);
+    const ok = await salvarOuAvisar('painelSocialRemover', { id });
+    state.painelSocialSalvando = false;
+    if (ok) state.painelRegistros = state.painelRegistros.filter(x => x.id !== id);
+    render();
+    if (ok) mostrarAviso(`🗑️ "${r.nome}" excluído`);
   },
   'painel-social-form-salvar': async (id, target, action, e) => {
     const f = state.painelSocialForm;
     if (!f || state.painelSocialSalvando) return;
-    if (f.editando) return salvarEdicao(f);
-    const r = eventoDoFormulario(f, genId());
-    if (r.erro) { state.painelSocialForm = { ...f, erro: r.erro }; return render(); }
+    const antigo = f.editando ? registroPorId(f.editando) : null;
+    if (f.editando && !antigo) { state.painelSocialForm = null; return render(); }
+    const res = registroDoFormulario(f, antigo);
+    if (res.erro) { state.painelSocialForm = { ...f, erro: res.erro }; return render(); }
     state.painelSocialSalvando = true;
     render();
-    // A reuniao leva a chamada (as marcas dela) - por POST, como no Eventos.
-    const ok = r.evento.chamada
-      ? await salvarOuAvisar('eventoSalvar', { ...paramsDeEvento(r.evento), chamada: r.evento.chamada }, { post: true })
-      : await salvarOuAvisar('eventoSalvar', paramsDeEvento(r.evento));
+    const ok = await salvarOuAvisar('painelSocialSalvar', paramsDoRegistro(res.registro), { post: true });
     state.painelSocialSalvando = false;
     if (!ok) return render();
-    state.events = [...state.events, r.evento];
+    const salvo = { ...res.registro, id: ok.id || res.registro.id };
+    state.painelRegistros = antigo
+      ? state.painelRegistros.map(x => x.id === salvo.id ? salvo : x)
+      : [...(state.painelRegistros || []), salvo];
     state.painelSocialForm = null;
-    // O calendario vai pro mes da acao, pra ela aparecer na hora.
-    state.painelSocialAno = Number(r.evento.data.slice(0, 4));
-    state.painelSocialMes = Number(r.evento.data.slice(5, 7)) - 1;
+    // O calendario vai pro mes do registro, pra ele aparecer na hora.
+    state.painelSocialAno = Number(salvo.data.slice(0, 4));
+    state.painelSocialMes = Number(salvo.data.slice(5, 7)) - 1;
     render();
-    mostrarAviso(ehReuniaoDosSociais(r.evento)
-      ? `✅ Reunião dos sociais marcada · ${r.evento.memberIds.length} ${r.evento.memberIds.length === 1 ? 'convocado' : 'convocados'}`
-      : `✅ Ação Social registrada · ${nomeCurto(r.evento.categoria)}`);
+    mostrarAviso(antigo ? `✅ "${salvo.nome}" atualizado`
+      : salvo.oQue === 'reuniao' ? '✅ Reunião dos sociais registrada' : `✅ Ação Social registrada · ${nomeCurto(salvo.divisao)}`);
+  },
+  // 📝 A ATA: abre e fecha a caixa, salva (o registro inteiro, com a ATA
+  // nova) e copia pro WhatsApp.
+  'painel-social-ata-abrir': async (id, target, action, e) => {
+    state.painelAtaAberta = state.painelAtaAberta === id ? null : id;
+    if (state.painelAtaRascunho && state.painelAtaRascunho.id !== state.painelAtaAberta) state.painelAtaRascunho = null;
+    return render();
+  },
+  'painel-social-ata-salvar': async (id, target, action, e) => {
+    const r = registroPorId(id);
+    if (!r || state.painelAtaSalvando) return;
+    const texto = textoDaAta(r);
+    state.painelAtaSalvando = true;
+    render();
+    const ok = await salvarOuAvisar('painelSocialSalvar', { ...paramsDoRegistro(r), ata: texto }, { post: true });
+    state.painelAtaSalvando = false;
+    if (ok) {
+      state.painelRegistros = state.painelRegistros.map(x => x.id === id ? { ...x, ata: texto.trim() } : x);
+      state.painelAtaRascunho = null;
+    }
+    render();
+    if (ok) mostrarAviso('📝 ATA salva');
+  },
+  'painel-social-ata-copiar': async (id, target, action, e) => {
+    const r = registroPorId(id);
+    if (!r) return;
+    const texto = textoDaAta(r);
+    if (texto.trim()) await copiarTexto(ataParaWhatsApp(r, texto));
+  },
+  // 📦 Os eventos antigos do ➕ viram registros do caderno, e os eventos
+  // saem do app (painelSocialMigrar, no Code.gs).
+  'painel-social-migrar': async (id, target, action, e) => {
+    if (state.painelSocialMigrando) return;
+    state.painelSocialMigrando = true;
+    render();
+    const ok = await salvarOuAvisar('painelSocialMigrar', {});
+    state.painelSocialMigrando = false;
+    if (ok) state.events = state.events.filter(ev => !eventoAntigoDoPainel(ev));
+    render();
+    if (!ok) return;
+    await carregarPainelSocial();
+    mostrarAviso(`📦 ${ok.trazidos} ${ok.trazidos === 1 ? 'registro trazido' : 'registros trazidos'} pro Painel`);
   },
   'planejadores-atualizar': async (id, target, action, e) => carregarPlanejadoresDivisoes(),
   'painel-social-formulario-buscar': async (id, target, action, e) => carregarFormularioSocial(true),
