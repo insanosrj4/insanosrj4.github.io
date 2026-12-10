@@ -1673,6 +1673,14 @@ cards lado a lado, Entrada e Saída, e mostra apenas o formulário escolhido.
   saldo não muda; a exclusão fica no 📜 Registros. O Gerar relatório traz
   sempre as entradas e as saídas. **Precisa do Code.gs na versão
   `2026-11-17-estoque-adm-excluir`.**
+- **✕ Remover material zerado (10/12/2026):** na aba Estoque, todo material
+  com saldo zero ganha um ✕ do lado ("zerado ✕"), com confirmação na própria
+  linha. Remove **de vez** (decisão do clube: é o colete de quem saiu, não
+  volta): apaga só a linha da aba de itens (`removerMaterialEstoqueAdm`,
+  ação `estoqueAdmRemover`). Os lançamentos ficam no livro com o nome gravado
+  neles, então histórico e relatórios não mudam. Recusa material com saldo e
+  material com pendência aberta ligada a ele (aí o ✕ nem aparece). Fica no
+  📜 Registros. **Precisa do Code.gs na versão `2026-12-10-b-remover-material-adm`.**
 - **Reservado (10/12/2026):** na aba Estoque, cada material mostra embaixo
   do nome o que as Pendências já prometeram dele ("📌 2 reservados · falta
   1"). Conta de `reservasPorMaterial` (`js/dominio/pendencias-adm.js`).

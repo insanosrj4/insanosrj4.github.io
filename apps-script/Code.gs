@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-12-10-pendencias-adm';
+var VERSAO = '2026-12-10-b-remover-material-adm';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -432,7 +432,7 @@ var ACOES_PROTEGIDAS = [
   // Entrada/Saida: o motivo de um afastamento pode ser assunto pessoal.
   'membroMovimentar', 'movimentos', 'membroConfirmarGrau',
   // Estoque administrativo: inclusive a leitura e exclusiva do Regional.
-  'estoqueAdm', 'estoqueAdmMovimentar', 'estoqueAdmAnular', 'estoqueAdmTipo', 'estoqueAdmExcluir',
+  'estoqueAdm', 'estoqueAdmMovimentar', 'estoqueAdmAnular', 'estoqueAdmTipo', 'estoqueAdmExcluir', 'estoqueAdmRemover',
   // As Pendencias do ADM (10/12/2026): so do Regional, como o estoque.
   'pendenciaAdmSalvar', 'pendenciaAdmSituacao', 'pendenciaAdmEntregar', 'pendenciaAdmChegou', 'pendenciaAdmExcluir',
   'pendenciaAdmReceber', 'pendenciaAdmKitSalvar', 'pendenciaAdmSugestaoCriar', 'pendenciaAdmSugestaoIgnorar',
@@ -529,6 +529,7 @@ function executar(action, p) {
   if (action === 'estoqueAdmAnular') return comTrava(function () { return anularMovimentoEstoqueAdm(p); });
   if (action === 'estoqueAdmTipo') return comTrava(function () { return tipoMaterialEstoqueAdm(p); });
   if (action === 'estoqueAdmExcluir') return comTrava(function () { return excluirMovimentoEstoqueAdm(p); });
+  if (action === 'estoqueAdmRemover') return comTrava(function () { return removerMaterialEstoqueAdm(p); });
   if (action === 'pendenciaAdmSalvar') return comTrava(function () { return salvarPendenciaAdm(p); });
   if (action === 'pendenciaAdmSituacao') return comTrava(function () { return situacaoPendenciaAdm(p); });
   if (action === 'pendenciaAdmEntregar') return comTrava(function () { return entregarPendenciasAdm(p); });
@@ -686,7 +687,7 @@ var ROTULOS_REGISTRO = {
   membrosEntradaSalvar: 'Datas de entrada',
   estoqueDoacoesMovimentar: 'Estoque Doações', estoqueDoacoesAnular: 'Estoque Doações: anulado',
   membroMovimentar: 'Entrada/Saída', membroConfirmarGrau: 'Grau confirmado',
-  estoqueAdmMovimentar: 'Estoque ADM', estoqueAdmAnular: 'Estoque ADM: anulado', estoqueAdmTipo: 'Estoque ADM: tipo', estoqueAdmExcluir: 'Estoque ADM: anulado excluído',
+  estoqueAdmMovimentar: 'Estoque ADM', estoqueAdmAnular: 'Estoque ADM: anulado', estoqueAdmTipo: 'Estoque ADM: tipo', estoqueAdmExcluir: 'Estoque ADM: anulado excluído', estoqueAdmRemover: 'Estoque ADM: material removido',
   pendenciaAdmSalvar: 'Pendências ADM', pendenciaAdmSituacao: 'Pendências ADM: situação', pendenciaAdmEntregar: 'Pendências ADM: entrega',
   pendenciaAdmChegou: 'Pendências ADM: chegou', pendenciaAdmExcluir: 'Pendências ADM: excluída',
   pendenciaAdmReceber: 'Pendências ADM: devolução recebida', pendenciaAdmKitSalvar: 'Pendências ADM: kit',
@@ -801,8 +802,8 @@ function contextoAntesDoRegistro(action, p) {
     var linhaPret = pret ? acharLinha(pret, function (l) { return String(l[0]) === id; }) : null;
     return { nome: linhaPret ? String(linhaPret.valores[5] || '') : '' };
   }
-  if (action === 'estoqueAdmMovimentar' || action === 'estoqueAdmTipo') {
-    var mid = String(action === 'estoqueAdmTipo' ? id : (p.materialId || ''));
+  if (action === 'estoqueAdmMovimentar' || action === 'estoqueAdmTipo' || action === 'estoqueAdmRemover') {
+    var mid = String(action === 'estoqueAdmTipo' || action === 'estoqueAdmRemover' ? id : (p.materialId || ''));
     var c = mid ? acharLinha(aba(ABA_ESTOQUE_ADM_ITENS, CAB_ESTOQUE_ADM_ITENS), function (l) { return String(l[0]) === mid; }) : null;
     var destino = String(p.destinoTipo) === 'membro' ? nomeDe(ABA_MEMBROS, CAB_MEMBROS, String(p.destinoId || '')) : '';
     return { material: c ? String(c.valores[1] || '') : '', destino: destino };
@@ -921,6 +922,7 @@ function detalheDoRegistro(a, p, r, antes) {
         String(p.tipo) === 'saida' ? 'para ' + (p.destinoTipo === 'divisao' ? div(p.destinoId) : (antes.destino || p.destinoId)) : '', dia(p.data)]; break;
     case 'estoqueAdmAnular': case 'estoqueAdmExcluir': x = [antes.tipo ? oQue(antes.tipo) : '', antes.quantidade ? antes.quantidade + ' un' : '', antes.material || 'lançamento ' + p.id]; break;
     case 'estoqueAdmTipo': x = [antes.material || p.id, '→ ' + p.tipo]; break;
+    case 'estoqueAdmRemover': x = [antes.material || p.id]; break;
     case 'pendenciaAdmSalvar':
       x = [String(p.tipo) === 'tarefa' ? 'Tarefa' : 'Entrega', linhaCurta(p.materialNome, 60) || antes.nomes,
         String(p.tipo) === 'tarefa' ? '' : String(p.quantidade || '') + ' un',
@@ -3386,6 +3388,27 @@ function excluirMovimentoEstoqueAdm(p) {
   var achado = acharLinha(s, function (l) { return String(l[0]) === id; });
   if (!id || !achado) throw new Error('Lancamento nao encontrado');
   if (!String(achado.valores[11] || '')) throw new Error('So lancamento anulado pode ser excluido. Anule primeiro');
+  s.deleteRow(achado.indice);
+  return dadosEstoqueAdm();
+}
+
+// Remover um material de vez (10/12/2026, pedido do clube): o X dos zerados,
+// como o colete de quem saiu e nao volta. So com saldo zero e sem pendencia
+// aberta ligada a ele. Apaga so a linha do cadastro: os lancamentos ficam no
+// livro com o nome gravado neles, entao o historico e os relatorios nao mudam.
+function removerMaterialEstoqueAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var id = String(p.id || '');
+  var s = aba(ABA_ESTOQUE_ADM_ITENS, CAB_ESTOQUE_ADM_ITENS);
+  var achado = id ? acharLinha(s, function (l) { return String(l[0]) === id; }) : null;
+  if (!achado) throw new Error('Material nao encontrado');
+  var dados = dadosEstoqueAdm();
+  var item = dados.itens.filter(function (x) { return x.id === id; })[0];
+  if (item && Number(item.quantidade) > 0) throw new Error('So material zerado pode ser removido');
+  var presa = dados.pendencias.filter(function (x) {
+    return x.situacao !== 'resolvida' && x.materialId === id;
+  })[0];
+  if (presa) throw new Error('Este material tem pendencia aberta. Resolva ou exclua a pendencia antes');
   s.deleteRow(achado.indice);
   return dadosEstoqueAdm();
 }

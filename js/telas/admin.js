@@ -254,6 +254,7 @@ export async function abrirAbaOrganizador(aba) {
   state.estoqueAdmMovAberto = null;
   state.estoqueAdmAnuladosAbertos = null;
   state.estoqueAdmExcluirId = null;
+  state.estoqueAdmRemoverId = null;
   // As Pendencias abrem limpas so ao entrar na secao: trocar entre Abertas,
   // Por integrante e Resolvidas mantem o formulario e a selecao.
   if (entrandoNaSecao) fecharPendenciasAdm();

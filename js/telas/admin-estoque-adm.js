@@ -4,7 +4,7 @@
 
 import { anotarErroPego, api } from '../nucleo/api.js';
 import { guardarEstoqueAdm } from '../dados/carregar.js';
-import { reservasPorMaterial, textoReserva } from '../dominio/pendencias-adm.js';
+import { estaAberta, reservasPorMaterial, textoReserva } from '../dominio/pendencias-adm.js';
 import { escoposEmOrdemDeExibicao } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -233,16 +233,30 @@ function renderMovimentar() {
 // O que as Pendencias ja prometeram de cada material (10/12/2026).
 function reservas() { return reservasPorMaterial(dados().pendencias, dados().itens); }
 
+// Material zerado sem pendencia aberta ligada a ele: ganha o X de remover
+// (10/12/2026). A pendencia aberta segura o material (o servidor confere igual).
+function podeRemover(x) {
+  if (Number(x.quantidade)) return false;
+  return !(dados().pendencias || []).some(p => estaAberta(p) && p.materialId === x.id);
+}
+
 // Uma linha da lista: nome e saldo. Tocar abre a troca de tipo embaixo.
 // Embaixo do nome, quanto ja esta reservado em pendencias.
 function linhaMaterial(x, res) {
   const zerado = !Number(x.quantidade);
   const aberto = state.estoqueAdmTipoAberto === x.id;
   const reserva = textoReserva(res[x.id]);
-  return `
-    <button class="estoque-adm-linha${zerado ? ' zerado' : ''}${aberto ? ' aberta' : ''}" data-action="estoque-adm-item-abrir" data-id="${escapeHtml(x.id)}" aria-expanded="${aberto}">
+  const removivel = podeRemover(x);
+  const removendo = removivel && state.estoqueAdmRemoverId === x.id;
+  const linha = `
+    <button class="estoque-adm-linha${zerado ? ' zerado' : ''}${aberto || removendo ? ' aberta' : ''}" data-action="estoque-adm-item-abrir" data-id="${escapeHtml(x.id)}" aria-expanded="${aberto}">
       <span>${escapeHtml(x.nome)}${reserva ? `<small class="estoque-adm-reserva">📌 ${escapeHtml(reserva)}</small>` : ''}</span><b>${zerado ? 'zerado' : `${x.quantidade} un`}</b>
-    </button>
+    </button>`;
+  return `
+    ${removivel ? `<div class="estoque-adm-linha-x${aberto || removendo ? ' aberta' : ''}">${linha}<button class="btn danger estoque-adm-remover" data-action="estoque-adm-remover-pedir" data-id="${escapeHtml(x.id)}" aria-label="Remover ${escapeHtml(x.nome)} da lista" title="Remover da lista">✕</button></div>` : linha}
+    ${removendo ? `
+      <div class="alert estoque-adm-remover-confirma"><div class="alert-msg">Remover <b>${escapeHtml(x.nome)}</b> da lista? Os lançamentos dele continuam no histórico.</div>
+        <div class="row-gap" style="margin-top:8px;"><button class="btn danger" data-action="estoque-adm-remover-confirmar" data-id="${escapeHtml(x.id)}" ${state.estoqueAdmSalvando ? 'disabled' : ''}>Remover</button><button class="btn secondary" data-action="estoque-adm-remover-cancelar">Cancelar</button></div></div>` : ''}
     ${aberto ? `
       <div class="estoque-adm-trocar">
         <div class="fin-explica" style="margin:0 0 6px;">Mudar o tipo deste material:</div>
@@ -504,13 +518,36 @@ export const acoes = {
     const chave = target.dataset.value;
     state.estoqueAdmGrupoAberto = state.estoqueAdmGrupoAberto === chave ? null : chave;
     state.estoqueAdmTipoAberto = null;
+    state.estoqueAdmRemoverId = null;
     state.estoqueAdmTipoCriar = null;
     return render();
   },
   'estoque-adm-item-abrir': async (id, target, action, e) => {
     state.estoqueAdmTipoAberto = state.estoqueAdmTipoAberto === id ? null : id;
     state.estoqueAdmTipoCriar = null;
+    state.estoqueAdmRemoverId = null;
     return render();
+  },
+  // O X de um material zerado: pede confirmacao na propria linha.
+  'estoque-adm-remover-pedir': async (id, target, action, e) => {
+    state.estoqueAdmRemoverId = state.estoqueAdmRemoverId === id ? null : id;
+    state.estoqueAdmTipoAberto = null;
+    state.estoqueAdmTipoCriar = null;
+    state.estoqueAdmMsg = null;
+    return render();
+  },
+  'estoque-adm-remover-cancelar': async (id, target, action, e) => { state.estoqueAdmRemoverId = null; return render(); },
+  'estoque-adm-remover-confirmar': async (id, target, action, e) => {
+    if (state.estoqueAdmSalvando) return;
+    const nome = ((dados().itens || []).find(x => x.id === id) || {}).nome || 'Material';
+    state.estoqueAdmSalvando = true; state.estoqueAdmMsg = null; render();
+    try {
+      const r = await api('estoqueAdmRemover', { id });
+      guardarEstoqueAdm(r);
+      state.estoqueAdmMsg = { ok:true, texto:`${nome} removido da lista.` };
+      state.estoqueAdmRemoverId = null;
+    } catch (e) { anotarErroPego(e); state.estoqueAdmMsg = { ok:false, texto:e.message }; }
+    state.estoqueAdmSalvando = false; render();
   },
   'estoque-adm-item-tipo': async (id, target, action, e) => salvarTipo(id, target.dataset.value),
   // "➕ Novo tipo": abre a caixa do nome (ou fecha, num segundo toque).

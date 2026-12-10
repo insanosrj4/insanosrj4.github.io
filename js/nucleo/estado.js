@@ -340,6 +340,7 @@ export let state = {
   estoqueAdmMovAberto: null,
   estoqueAdmAnuladosAbertos: null,
   estoqueAdmExcluirId: null,
+  estoqueAdmRemoverId: null, // o material zerado pedindo confirmacao do X
 
   // 📌 Pendencias do ADM (telas/admin-pendencias-adm.js, 10/12/2026). Os
   // dados vem em estoqueAdmDados.pendencias. Aqui so o que a tela abre:

@@ -1042,6 +1042,20 @@ add('estoque ADM / saída com zerado escolhido', { ...eadm, adminTab:'estoque-ad
 add('estoque ADM / estoque atual',        { ...eadm, adminTab:'estoque-adm-estoque' }, T.renderAdmin);
 add('estoque ADM / estoque com Coletes aberto', { ...eadm, adminTab:'estoque-adm-estoque', estoqueAdmGrupoAberto:'coletes' }, T.renderAdmin);
 add('estoque ADM / estoque com tipo aberto', { ...eadm, adminTab:'estoque-adm-estoque', estoqueAdmGrupoAberto:'coletes', estoqueAdmTipoAberto:'mat4' }, T.renderAdmin);
+// O X de remover (10/12/2026): so no zerado, e some se uma pendencia aberta segura o material.
+add('estoque ADM / X nos zerados', { ...eadm, adminTab:'estoque-adm-estoque', estoqueAdmGrupoAberto:'coletes' }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDe().includes('data-action="estoque-adm-remover-pedir" data-id="mat4"')) throw new Error('o zerado ficou sem o X');
+});
+add('estoque ADM / X pedindo confirmação', { ...eadm, adminTab:'estoque-adm-estoque', estoqueAdmGrupoAberto:'coletes', estoqueAdmRemoverId:'mat4' }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDe().includes('estoque-adm-remover-confirmar')) throw new Error('a confirmacao nao apareceu');
+});
+add('estoque ADM / pendência segura o zerado', { ...eadm, adminTab:'estoque-adm-estoque', estoqueAdmGrupoAberto:'coletes',
+  estoqueAdmDados:{ ...estoqueAdmDados, pendencias:[{ id:'p1', tipo:'entrega', situacao:'aberta', materialId:'mat4', material:'1º Colete Zeca', quantidade:1, entregue:0, criadaEm:'2026-12-01' }] } }, (app) => {
+  T.renderAdmin(app);
+  if (htmlDe().includes('data-action="estoque-adm-remover-pedir" data-id="mat4"')) throw new Error('o X apareceu com pendencia aberta');
+});
 add('estoque ADM / estoque (gerar aberto)', { ...eadm, adminTab:'estoque-adm-estoque', gerarRelatorioAberto:'estoque-adm-atual' }, T.renderAdmin);
 add('estoque ADM / estoque todo com tipo', { ...eadm, adminTab:'estoque-adm-estoque', estoqueAdmDados:{ itens:[
   { id:'b1', nome:'Bandeira RJ4', tipo:'', quantidade:2 }, { id:'h1', nome:'Medalha 3 anos', tipo:'', quantidade:0 }], movimentos:[] } }, T.renderAdmin);
@@ -1398,7 +1412,7 @@ const LIMPO = {
   grauMembroId:null, grauEscolhido:null, cargoEscolhido:null, grauSalvando:false, grauErro:null, preencherEntradasIds:null, entradasRascunho:{}, entradasSalvando:false, entradasMsg:null,
   movimentosDados:null, movimentosDadosEscopo:null, movimentosErro:null, movimentosPeriodo:0, movimentosDivisaoAberta:null,
   estoqueAdmDados:null, estoqueAdmCarregando:false, estoqueAdmErro:null, estoqueAdmForm:null,
-  estoqueAdmSalvando:false, estoqueAdmMsg:null, estoqueAdmAnularId:null, estoqueAdmMovAberto:null, estoqueAdmAnuladosAbertos:null, estoqueAdmExcluirId:null, estoqueAdmTipoAberto:null, estoqueAdmTipoCriar:null, estoqueAdmGrupoAberto:null,
+  estoqueAdmSalvando:false, estoqueAdmMsg:null, estoqueAdmAnularId:null, estoqueAdmMovAberto:null, estoqueAdmAnuladosAbertos:null, estoqueAdmExcluirId:null, estoqueAdmRemoverId:null, estoqueAdmTipoAberto:null, estoqueAdmTipoCriar:null, estoqueAdmGrupoAberto:null,
   pendAdmForm:null, pendAdmMsg:null, pendAdmSalvando:false, pendAdmAberta:null, pendAdmConfirmar:null, pendAdmChegou:null,
   pendAdmCompras:false, pendAdmSelecao:null, pendAdmGrupoAberto:null,
   pendAdmReceber:null, pendAdmSugAberta:null, pendAdmSugRascunho:null, pendAdmKitAberto:null, pendAdmKitRascunho:null,

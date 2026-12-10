@@ -39,6 +39,7 @@ const O_QUE = {
   estoqueAdmAnular: 'anular o lançamento',
   estoqueAdmTipo: 'mudar o tipo do material',
   estoqueAdmExcluir: 'excluir o lançamento anulado',
+  estoqueAdmRemover: 'remover o material',
   pendenciaAdmSalvar: 'salvar a pendência',
   pendenciaAdmSituacao: p => ({ encomendar: 'marcar como encomendado', desencomendar: 'voltar a pendência pra falta',
     concluir: 'concluir a tarefa', entregueFora: 'marcar como entregue', reabrir: 'reabrir a pendência' })[p && p.acao] || 'mudar a pendência',

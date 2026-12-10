@@ -2614,6 +2614,19 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .estoque-adm-linha.zerado span, .estoque-adm-linha.zerado b { color: var(--text-muted); font-weight: 500; }
 .estoque-adm-linha.aberta { border-bottom-color: transparent; }
 .estoque-adm-linha:active { background-color: rgba(255, 255, 255, 0.04); }
+/* O X de remover um material zerado (10/12/2026): fica ao lado da linha,
+   que continua sendo o botao de trocar o tipo. */
+.estoque-adm-linha-x { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.estoque-adm-linha-x.aberta { border-bottom-color: transparent; }
+.estoque-adm-linha-x > .estoque-adm-linha { flex: 1; min-width: 0; border-bottom: none; }
+/* O X e o botao vermelho de vidro do app (.btn.danger), pequeno e quadrado. */
+.btn.estoque-adm-remover {
+  flex-shrink: 0; width: 30px; height: 30px; min-height: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 10px; font-size: 13px; font-weight: 700; line-height: 1; color: #E8B4AC;
+}
+.btn.estoque-adm-remover::after { border-radius: 9px 9px 4px 4px; }
+.estoque-adm-remover-confirma { margin: 4px 0 10px; }
 .estoque-adm-trocar { padding: 2px 0 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .estoque-adm-tipo-mais { border-style: dashed; }
 .estoque-adm-tipo-criar { margin-top: 8px; }

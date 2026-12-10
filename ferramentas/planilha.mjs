@@ -614,6 +614,36 @@ log('=== estoque ADM do Regional: entradas, saidas, saldo e historico ===');
 }
 
 log('');
+log('=== Estoque ADM: o X que remove material zerado (10/12/2026) ===');
+{
+  const p = montaPlanilha([], []);
+  p.abas.Membros = novaAba('Membros', [['ID', 'Nome', 'Grau', 'Divisao', 'Funcoes', 'Cargo', 'Situacao', 'Situacao Desde', 'Entrada'],
+    ['m1', 'Costa', 'X', 'Barra - RJ4', '', '', '', '', '2026-01-01']]);
+  const { contexto } = carregaCodeGs(p, { PIN_REGIONAL:'0418', PIN_BARRA:'1234' });
+  const cred = { escopo:'regional', pin:'0418' };
+  const tentar = (fn) => { try { const r = fn(); return r.ok === false ? r.erro : 'ok'; } catch (e) { return e.message; } };
+  const X = (acao, params) => contexto.executar(acao, { ...cred, ...params });
+
+  let r = X('estoqueAdmMovimentar', { tipo:'entrada', materialNome:'Colete Sushiman', materialTipo:'coletes', quantidade:1, data:daquiA(0) });
+  const sushi = r.itens[0].id;
+  confere('material com saldo nao pode ser removido', tentar(() => X('estoqueAdmRemover', { id:sushi })), 'So material zerado pode ser removido');
+  r = X('estoqueAdmMovimentar', { tipo:'saida', materialId:sushi, quantidade:1, data:daquiA(0), destinoTipo:'membro', destinoId:'m1' });
+  r = X('pendenciaAdmSalvar', { tipo:'entrega', materialId:sushi, quantidade:1, destinoTipo:'membro', destinoId:'m1' });
+  confere('pendencia aberta segura o material', tentar(() => X('estoqueAdmRemover', { id:sushi })),
+    'Este material tem pendencia aberta. Resolva ou exclua a pendencia antes');
+  X('pendenciaAdmExcluir', { id:r.pendencias[0].id });
+  confere('pela Barra e recusado', tentar(() => contexto.executar('estoqueAdmRemover', { escopo:'barra', pin:'1234', id:sushi })),
+    'O Estoque ADM e exclusivo do Regional');
+  confere('sem PIN e recusado', contexto.executar('estoqueAdmRemover', { id:sushi }).ok, false);
+  r = X('estoqueAdmRemover', { id:sushi });
+  confere('o material sai da lista', r.itens.some(x => x.id === sushi), false);
+  confere('os lancamentos dele ficam no historico, com o nome',
+    r.movimentos.filter(m => m.materialId === sushi).map(m => [m.tipo, m.material]),
+    [['saida', 'Colete Sushiman'], ['entrada', 'Colete Sushiman']]);
+  confere('remover de novo: nao encontrado', tentar(() => X('estoqueAdmRemover', { id:sushi })), 'Material nao encontrado');
+}
+
+log('');
 log('=== Pendências ADM: entregar, encomendar, chegou, lote e reabrir ===');
 {
   const p = montaPlanilha([], []);
