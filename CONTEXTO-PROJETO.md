@@ -2002,7 +2002,12 @@ valem antes de mexer:
   relatório, e os chamados e a chamada, que são mensagens.
 - **Prévia do link** no WhatsApp: as tags `og:` no `index.html` e a
   imagem `img/compartilhar.jpg` (1200×630). O WhatsApp guarda a prévia de
-  um link por um tempo, então mudança ali demora a aparecer.
+  um link por um tempo, então mudança ali demora a aparecer. Desde
+  10/12/2026 as páginas de fora do app têm a imagem delas, no mesmo molde
+  (estrada, logo, título em Rye dourado), pra não dizer "Confirmação de
+  Presença" num link de ficha: `compartilhar-ficha.jpg` (Ficha de
+  Admissão), `compartilhar-mesa.jpg` (Controle de Fichas) e
+  `compartilhar-cadastro.jpg` (Atualizar Cadastro).
 - **Atualizar respostas** no evento (botão e "puxar para baixo"): busca as
   respostas sem travar a lista (`atualizarConfirmacoes`, `fluxos/evento.js`)
   e **não roda com marcação ainda não salva**, que a resposta do servidor
