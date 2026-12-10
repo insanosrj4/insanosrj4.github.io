@@ -614,6 +614,219 @@ log('=== estoque ADM do Regional: entradas, saidas, saldo e historico ===');
 }
 
 log('');
+log('=== Pendências ADM: entregar, encomendar, chegou, lote e reabrir ===');
+{
+  const p = montaPlanilha([], []);
+  p.abas.Membros = novaAba('Membros', [['ID', 'Nome', 'Grau', 'Divisao', 'Funcoes', 'Cargo', 'Situacao', 'Situacao Desde', 'Entrada'],
+    ['m1', 'Costa', 'X', 'Barra - RJ4', '', '', '', '', '2026-01-01'],
+    ['m2', 'Amorim', 'IX', 'Oeste - RJ4', '', '', '', '', '2026-01-01']]);
+  const { contexto } = carregaCodeGs(p, { PIN_REGIONAL:'0418', PIN_BARRA:'1234' });
+  const cred = { escopo:'regional', pin:'0418' };
+  const tentar = (fn) => { try { const r = fn(); return r.ok === false ? r.erro : 'ok'; } catch (e) { return e.message; } };
+  const X = (acao, params) => contexto.executar(acao, { ...cred, ...params });
+  const pend = (r, nome) => r.pendencias.find(x => x.material === nome);
+
+  confere('salvar sem PIN e recusado', contexto.executar('pendenciaAdmSalvar', { tipo:'tarefa', materialNome:'x' }).ok, false);
+  confere('pela Barra e recusado', tentar(() => contexto.executar('pendenciaAdmSalvar', { escopo:'barra', pin:'1234', tipo:'tarefa', materialNome:'x' })),
+    'O Estoque ADM e exclusivo do Regional');
+  confere('a leitura do estoque ja traz as pendencias (vazias)', X('estoqueAdm', {}).pendencias, []);
+
+  let r = X('estoqueAdmMovimentar', { tipo:'entrada', materialNome:'Colete', materialTipo:'coletes', quantidade:1, data:daquiA(0) });
+  const colete = r.itens[0].id;
+  r = X('pendenciaAdmSalvar', { tipo:'entrega', materialId:colete, quantidade:1, destinoTipo:'membro', destinoId:'m1', prazo:daquiA(5) });
+  const p1 = r.pendencias[0];
+  confere('entrega nova: aberta, com o material, o integrante e o prazo',
+    [p1.tipo, p1.situacao, p1.materialId, p1.material, p1.quantidade, p1.entregue, p1.destinoNome, p1.prazo],
+    ['entrega', 'aberta', colete, 'Colete', 1, 0, 'Costa', daquiA(5)]);
+  confere('a aba nasce com o cabecalho', p.abas.PendenciasADM.dados[0], Array.from(contexto.CAB_PENDENCIAS_ADM));
+  r = X('pendenciaAdmSalvar', { tipo:'entrega', materialId:colete, quantidade:1, destinoTipo:'divisao', destinoId:'oeste' });
+  confere('segunda entrega do mesmo colete (pra divisao)', r.pendencias.length, 2);
+  confere('entrega sem pra quem e recusada',
+    tentar(() => X('pendenciaAdmSalvar', { tipo:'entrega', materialId:colete, quantidade:1 })), 'Escolha o destino da saida');
+  confere('prazo que nao existe e recusado',
+    tentar(() => X('pendenciaAdmSalvar', { tipo:'tarefa', materialNome:'Ligar', prazo:'2026-02-31' })), 'Prazo invalido');
+
+  r = X('pendenciaAdmSalvar', { tipo:'entrega', materialNome:' camisa OFICIAL g ', quantidade:3, destinoTipo:'membro', destinoId:'m2' });
+  const camisa = pend(r, 'camisa OFICIAL g');
+  confere('digitada, sem o material no estoque: fica so o nome', [camisa.materialId, camisa.quantidade], ['', 3]);
+  confere('entregar o que nao esta no estoque e recusado',
+    tentar(() => X('pendenciaAdmEntregar', { itens: JSON.stringify([{ id:camisa.id, quantidade:1 }]), op:'a1' })),
+    'camisa OFICIAL g ainda nao esta no Estoque ADM');
+
+  r = X('pendenciaAdmSituacao', { acao:'encomendar', ids:camisa.id });
+  confere('encomendar grava a situacao e a data', [pend(r, 'camisa OFICIAL g').situacao, pend(r, 'camisa OFICIAL g').encomendadoEm], ['encomendado', daquiA(0)]);
+  r = X('pendenciaAdmChegou', { id:camisa.id, quantidade:2, op:'c1', materialTipo:'Camisas' });
+  const camisaDepois = pend(r, 'camisa OFICIAL g');
+  const itemCamisa = r.itens.find(x => x.nome === 'camisa OFICIAL g');
+  confere('chegou: cria o material, lanca a entrada e volta pra aberta',
+    [itemCamisa.quantidade, itemCamisa.tipo, camisaDepois.materialId, camisaDepois.situacao],
+    [2, 'Camisas', itemCamisa.id, 'aberta']);
+  r = X('pendenciaAdmChegou', { id:camisa.id, quantidade:2, op:'c1' });
+  confere('chegou repetido (mesmo codigo) nao lanca de novo', r.itens.find(x => x.nome === 'camisa OFICIAL g').quantidade, 2);
+
+  confere('entregar mais do que falta e recusado',
+    tentar(() => X('pendenciaAdmEntregar', { itens: JSON.stringify([{ id:camisa.id, quantidade:4 }]), op:'e0' })),
+    'camisa OFICIAL g (Amorim): so faltam 3');
+  r = X('pendenciaAdmEntregar', { itens: JSON.stringify([{ id:camisa.id, quantidade:2 }]), op:'e1' });
+  const parcial = pend(r, 'camisa OFICIAL g');
+  confere('entrega parcial: tira do estoque, soma no entregue e continua aberta',
+    [r.itens.find(x => x.nome === 'camisa OFICIAL g').quantidade, parcial.entregue, parcial.situacao],
+    [0, 2, 'aberta']);
+  confere('a saida vai pro livro do estoque pro integrante',
+    [r.movimentos[0].tipo, r.movimentos[0].quantidade, r.movimentos[0].destinoNome], ['saida', 2, 'Amorim']);
+  r = X('pendenciaAdmEntregar', { itens: JSON.stringify([{ id:camisa.id, quantidade:2 }]), op:'e1' });
+  confere('entrega repetida (mesmo codigo) nao tira de novo', pend(r, 'camisa OFICIAL g').entregue, 2);
+
+  // O lote: 2 coletes pedidos, 1 no estoque - nenhum sai.
+  const [pa, pb] = r.pendencias.filter(x => x.material === 'Colete');
+  const saldoAntes = r.itens.find(x => x.id === colete).quantidade;
+  confere('lote acima do saldo: nada e gravado',
+    tentar(() => X('pendenciaAdmEntregar', { itens: JSON.stringify([{ id:pa.id, quantidade:1 }, { id:pb.id, quantidade:1 }]), op:'l1' })),
+    'Nao tem Colete suficiente: pedido 2, saldo 1');
+  r = X('estoqueAdm', {});
+  confere('...e o saldo e as pendencias ficam como estavam',
+    [r.itens.find(x => x.id === colete).quantidade, r.pendencias.filter(x => x.situacao === 'resolvida').length], [saldoAntes, 0]);
+  r = X('pendenciaAdmEntregar', { itens: [{ id:pa.id, quantidade:1 }], op:'l2' });
+  confere('entrega completa resolve pelo estoque',
+    [r.pendencias.find(x => x.id === pa.id).situacao, r.pendencias.find(x => x.id === pa.id).como, r.pendencias.find(x => x.id === pa.id).resolvidaEm],
+    ['resolvida', 'estoque', daquiA(0)]);
+
+  confere('editar a resolvida e recusado',
+    tentar(() => X('pendenciaAdmSalvar', { id:pa.id, materialId:colete, quantidade:1, destinoTipo:'membro', destinoId:'m1' })),
+    'Esta pendencia ja foi resolvida. Reabra antes de editar');
+  confere('excluir a resolvida e recusado',
+    tentar(() => X('pendenciaAdmExcluir', { id:pa.id })), 'Pendencia resolvida nao pode ser excluida. Reabra antes, se foi engano');
+  r = X('pendenciaAdmSituacao', { acao:'reabrir', ids:pa.id });
+  confere('reabrir volta inteira e nao mexe no estoque',
+    [r.pendencias.find(x => x.id === pa.id).situacao, r.pendencias.find(x => x.id === pa.id).entregue, r.itens.find(x => x.id === colete).quantidade],
+    ['aberta', 0, 0]);
+
+  r = X('pendenciaAdmSalvar', { tipo:'tarefa', materialNome:'=Cobrar patch', prazo:daquiA(-1) });
+  const tarefa = pend(r, 'Cobrar patch');
+  confere('tarefa sem pra quem; comeco de formula sai', [tarefa.tipo, tarefa.destinoTipo, tarefa.quantidade], ['tarefa', '', 0]);
+  confere('encomendar uma tarefa e recusado',
+    tentar(() => X('pendenciaAdmSituacao', { acao:'encomendar', ids:tarefa.id })), 'Cobrar patch: isso so vale pra entrega');
+  confere('lote com uma errada: nada muda',
+    tentar(() => X('pendenciaAdmSituacao', { acao:'encomendar', ids:[pb.id, tarefa.id].join(',') })), 'Cobrar patch: isso so vale pra entrega');
+  confere('...a entrega do lote continua aberta', X('estoqueAdm', {}).pendencias.find(x => x.id === pb.id).situacao, 'aberta');
+  r = X('pendenciaAdmSituacao', { acao:'concluir', ids:tarefa.id });
+  confere('concluir a tarefa', [pend(r, 'Cobrar patch').situacao, pend(r, 'Cobrar patch').como], ['resolvida', 'concluida']);
+  r = X('pendenciaAdmSituacao', { acao:'entregueFora', ids:pb.id });
+  confere('entregue fora do estoque nao mexe no saldo',
+    [r.pendencias.find(x => x.id === pb.id).como, r.itens.find(x => x.id === colete).quantidade], ['fora', 0]);
+
+  confere('editar pra quantidade que ja saiu e recusado',
+    tentar(() => X('pendenciaAdmSalvar', { id:camisa.id, materialNome:'Camisa oficial G', quantidade:2, destinoTipo:'membro', destinoId:'m2' })),
+    'Ja foram entregues 2. A quantidade tem de ser maior que isso');
+  r = X('pendenciaAdmSalvar', { id:camisa.id, materialNome:'camisa oficial g', quantidade:4, destinoTipo:'membro', destinoId:'m2' });
+  confere('editar com o nome de um material que existe liga nele', [pend(r, 'camisa OFICIAL g').materialId, pend(r, 'camisa OFICIAL g').quantidade],
+    [r.itens.find(x => x.nome === 'camisa OFICIAL g').id, 4]);
+  r = X('pendenciaAdmExcluir', { id:camisa.id });
+  confere('excluir a aberta', r.pendencias.some(x => x.id === camisa.id), false);
+}
+
+log('');
+log('=== Pendências ADM, etapa 2: kits, sugestões e devolução ===');
+{
+  const p = montaPlanilha([], []);
+  p.abas.Membros = novaAba('Membros', [['ID', 'Nome', 'Grau', 'Divisao', 'Funcoes', 'Cargo', 'Situacao', 'Situacao Desde', 'Entrada'],
+    ['m1', 'Costa', 'X', 'Barra - RJ4', '', '', '', '', '2026-01-01']]);
+  const { contexto } = carregaCodeGs(p, { PIN_REGIONAL:'0418', PIN_BARRA:'1234' });
+  const reg = { escopo:'regional', pin:'0418' };
+  const barra = { escopo:'barra', pin:'1234' };
+  const tentar = (fn) => { try { const r = fn(); return r.ok === false ? r.erro : 'ok'; } catch (e) { return e.message; } };
+  const X = (acao, params) => contexto.executar(acao, { ...reg, ...params });
+  const sugestoes = () => X('estoqueAdm', {}).sugestoes;
+
+  let r = X('estoqueAdm', {});
+  confere('sem nada gravado: kits vazios (vale o padrão no app) e sem sugestões', [r.kits, r.sugestoes], [{}, []]);
+
+  // Entrou pela Barra: a sugestao nasce mesmo sem o Regional.
+  const novo = contexto.executar('membroSalvar', { ...barra, nome:'Novato', grau:'X', divisao:'Barra - RJ4', entrada:daquiA(0) });
+  confere('o cadastro novo segue funcionando', novo.ok, true);
+  confere('integrante novo vira sugestão de entrada (kit padrão: camisa)',
+    sugestoes().map(s => [s.motivo, s.membro, s.divisao, s.grau]), [['entrada', 'Novato', 'Barra - RJ4', 'X']]);
+
+  confere('kit desconhecido é recusado', tentar(() => X('pendenciaAdmKitSalvar', { kit:'grau-XI', itens:'[]' })), 'Kit desconhecido');
+  r = X('pendenciaAdmKitSalvar', { kit:'grau-IX', itens: JSON.stringify([{ material:'Patch IX', quantidade:1, seTiver:true }]) });
+  confere('kit do grau gravado (seTiver só vale na saída)', r.kits['grau-IX'], [{ material:'Patch IX', materialId:'', quantidade:1, seTiver:false }]);
+
+  contexto.executar('membroSalvar', { ...barra, id:'m1', nome:'Costa', grau:'IX', divisao:'Barra - RJ4' });
+  confere('subiu de X pra IX: sugestão do kit do grau', sugestoes().filter(s => s.motivo === 'grau').map(s => [s.membro, s.grau]), [['Costa', 'IX']]);
+  contexto.executar('membroSalvar', { ...barra, id:'m1', nome:'Costa', grau:'X', divisao:'Barra - RJ4' });
+  contexto.executar('membroSalvar', { ...barra, id:'m1', nome:'Costa', grau:'IX', divisao:'Barra - RJ4' });
+  confere('descer não sugere, e subir de novo não repete a aberta', sugestoes().filter(s => s.motivo === 'grau').length, 1);
+  contexto.executar('membroSalvar', { ...barra, id:'m1', nome:'Costa', grau:'VIII', divisao:'Barra - RJ4' });
+  confere('subir pra um grau de kit vazio não sugere', sugestoes().filter(s => s.motivo === 'grau').length, 1);
+
+  // Criar a da entrada, escolhendo o tamanho.
+  X('estoqueAdmMovimentar', { tipo:'entrada', materialNome:'Camisa oficial G', materialTipo:'Camisas', quantidade:3, data:daquiA(0) });
+  const camisaG = X('estoqueAdm', {}).itens.find(x => x.nome === 'Camisa oficial G').id;
+  const sEntrada = sugestoes().find(s => s.motivo === 'entrada');
+  confere('criar sem item é recusado', tentar(() => X('pendenciaAdmSugestaoCriar', { id:sEntrada.id, itens:'[]' })), 'Marque pelo menos um item, ou toque em Ignorar');
+  r = X('pendenciaAdmSugestaoCriar', { id:sEntrada.id, itens: JSON.stringify([{ materialId:camisaG, quantidade:1 }]) });
+  const pe = r.pendencias.find(x => x.destinoNome === 'Novato');
+  confere('a sugestão vira entrega pro integrante e sai da lista',
+    [pe.tipo, pe.material, pe.observacao, r.sugestoes.some(s => s.id === sEntrada.id)], ['entrega', 'Camisa oficial G', 'Entrou no clube', false]);
+  r = X('pendenciaAdmSugestaoCriar', { id:sEntrada.id, itens: JSON.stringify([{ materialId:camisaG, quantidade:1 }]) });
+  confere('criar de novo (reenvio) não duplica', r.pendencias.filter(x => x.destinoNome === 'Novato').length, 1);
+
+  const sGrau = sugestoes().find(s => s.motivo === 'grau');
+  r = X('pendenciaAdmSugestaoIgnorar', { id:sGrau.id });
+  confere('ignorar tira a sugestão sem criar nada', [r.sugestoes.length, r.pendencias.length], [0, 1]);
+
+  // Saiu: a devolucao, mesmo ele ja fora do cadastro.
+  const desl = contexto.executar('membroMovimentar', { ...barra, membroId:'m1', tipo:'desligamento', data:daquiA(0) });
+  confere('o desligamento segue funcionando', desl.ok, true);
+  const sSaida = sugestoes().find(s => s.motivo === 'saida');
+  confere('desligado vira sugestão de devolução', [sSaida.membro, sSaida.membroId], ['Costa', 'm1']);
+  r = X('pendenciaAdmSugestaoCriar', { id:sSaida.id, itens: JSON.stringify([{ materialNome:'1º Colete Costa', quantidade:1 }, { materialId:camisaG, quantidade:1 }]) });
+  const devs = r.pendencias.filter(x => x.tipo === 'devolucao');
+  confere('as devoluções nascem pra quem saiu, sem passar pelo cadastro',
+    devs.map(d => [d.material, d.destinoNome, d.destinoId, d.situacao]),
+    [['1º Colete Costa', 'Costa', 'm1', 'aberta'], ['Camisa oficial G', 'Costa', 'm1', 'aberta']]);
+  confere('entregar uma devolução é recusado',
+    tentar(() => X('pendenciaAdmEntregar', { itens: JSON.stringify([{ id:devs[1].id, quantidade:1 }]) })), 'Camisa oficial G (Costa): isso so vale pra entrega');
+  const saldoCamisa = X('estoqueAdm', {}).itens.find(x => x.id === camisaG).quantidade;
+  r = X('pendenciaAdmReceber', { itens: JSON.stringify([{ id:devs[0].id, volta:false }, { id:devs[1].id, volta:true }]), op:'r1' });
+  confere('recebido: a camisa volta pro estoque, o colete só fecha',
+    [r.pendencias.find(x => x.id === devs[0].id).como, r.pendencias.find(x => x.id === devs[1].id).como,
+      r.itens.find(x => x.id === camisaG).quantidade - saldoCamisa, r.itens.some(x => x.nome === '1º Colete Costa')],
+    ['guardado', 'estoque', 1, false]);
+  r = X('pendenciaAdmReceber', { itens: JSON.stringify([{ id:devs[0].id, volta:false }, { id:devs[1].id, volta:true }]), op:'r1' });
+  confere('recebido repetido (mesmo código) não lança de novo', r.itens.find(x => x.id === camisaG).quantidade - saldoCamisa, 1);
+  confere('receber de novo (outro código) é recusado',
+    tentar(() => X('pendenciaAdmReceber', { itens: JSON.stringify([{ id:devs[1].id, volta:true }]), op:'r2' })), 'Camisa oficial G (Costa) ja foi recebida');
+}
+
+log('');
+log('=== Pendências ADM, etapa 2: kit vazio, remover e editar devolução ===');
+{
+  const p = montaPlanilha([], []);
+  p.abas.Membros = novaAba('Membros', [['ID', 'Nome', 'Grau', 'Divisao', 'Funcoes', 'Cargo', 'Situacao', 'Situacao Desde', 'Entrada'],
+    ['m1', 'Costa', 'X', 'Barra - RJ4', '', '', '', '', '2026-01-01']]);
+  const { contexto } = carregaCodeGs(p, { PIN_REGIONAL:'0418', PIN_BARRA:'1234' });
+  const reg = { escopo:'regional', pin:'0418' };
+  const X = (acao, params) => contexto.executar(acao, { ...reg, ...params });
+  X('pendenciaAdmKitSalvar', { kit:'entrada', itens:'[]' });
+  contexto.executar('membroSalvar', { ...reg, nome:'Sem kit', grau:'X', divisao:'Barra - RJ4' });
+  confere('kit de entrada esvaziado: nada sugerido', X('estoqueAdm', {}).sugestoes, []);
+  X('pendenciaAdmKitSalvar', { kit:'entrada', itens: JSON.stringify([{ material:'Camisa oficial', quantidade:1 }]) });
+  const errado = contexto.executar('membroSalvar', { ...reg, nome:'Errado', grau:'X', divisao:'Barra - RJ4' });
+  confere('cadastro novo sugere de novo com o kit cheio', X('estoqueAdm', {}).sugestoes.length, 1);
+  contexto.executar('membroRemover', { ...reg, id:errado.id });
+  confere('remover o cadastro feito errado leva a sugestão junto', X('estoqueAdm', {}).sugestoes, []);
+
+  // Devolucao lancada a mao, editada depois que ele saiu.
+  let r = X('pendenciaAdmSalvar', { tipo:'devolucao', materialNome:'Bandeira', quantidade:1, destinoTipo:'membro', destinoId:'m1' });
+  const dev = r.pendencias[0];
+  contexto.executar('membroMovimentar', { ...reg, membroId:'m1', tipo:'desligamento' });
+  r = X('pendenciaAdmSalvar', { id:dev.id, materialNome:'Bandeira RJ4', quantidade:2, destinoTipo:'membro', destinoId:'m1' });
+  confere('editar a devolução de quem saiu mantém quem devolve', [r.pendencias[0].material, r.pendencias[0].quantidade, r.pendencias[0].destinoNome],
+    ['Bandeira RJ4', 2, 'Costa']);
+}
+
+log('');
 log('=== estoque ADM: aba antiga, sem a coluna Tipo ===');
 {
   const p = montaPlanilha([], []);

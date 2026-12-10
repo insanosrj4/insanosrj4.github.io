@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-12-10-ficha-whatsapp';
+var VERSAO = '2026-12-10-pendencias-adm';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -206,6 +206,56 @@ function tipoMaterialArrumado(texto, cadastro) {
 }
 var CAB_ESTOQUE_ADM_MOV = ['ID', 'Data', 'Tipo', 'ID Material', 'Material', 'Quantidade',
   'Destino Tipo', 'Destino ID', 'Destino Nome', 'Observacao', 'Registrado em', 'Anulado em'];
+// As Pendencias do ADM Regional (10/12/2026, ver PLANO-PENDENCIAS-ADM.md):
+// o que o Regional tem de entregar (Tipo 'entrega') e as tarefas soltas
+// ('tarefa'). Uma linha por pendencia, e ela nunca some sozinha: resolvida
+// fica no historico.
+//   Situacao - 'aberta', 'encomendado' (so entrega) ou 'resolvida';
+//   ID Material - o material do Estoque ADM. Vazio = digitado antes de o
+//     material existir: liga pelo nome quando ele entrar;
+//   Material - o nome do material; na tarefa, o texto dela;
+//   Quantidade / Entregue - o pedido e quanto ja saiu do estoque pra ela (a
+//     entrega pode ser em partes). Falta = Quantidade - Entregue;
+//   Destino - como na saida do Estoque ADM: 'membro' ou 'divisao' (na
+//     tarefa pode ficar vazio). O nome fica copiado: quem sai do clube
+//     continua aparecendo;
+//   Prazo - 'aaaa-mm-dd' ou vazio;
+//   Criada em - 'aaaa-mm-dd hh:mm:ss': e a ordem de quem pega o estoque
+//     primeiro;
+//   Como - como foi resolvida: 'estoque' (saiu do estoque), 'fora' (entregue
+//     sem passar pelo estoque) ou 'concluida' (tarefa);
+//   Operacao - o codigo da ultima entrega/chegada: o mesmo pedido repetido
+//     (o celular que reenviou) nao lanca duas vezes.
+var ABA_PENDENCIAS_ADM = 'PendenciasADM';
+var CAB_PENDENCIAS_ADM = ['ID', 'Tipo', 'Situacao', 'ID Material', 'Material', 'Quantidade', 'Entregue',
+  'Destino Tipo', 'Destino ID', 'Destino Nome', 'Prazo', 'Observacao', 'Criada em', 'Encomendado em',
+  'Resolvida em', 'Como', 'Operacao'];
+// Etapa 2 (10/12/2026): Tipo 'devolucao' - o que quem saiu do clube tem de
+// devolver. Destino e quem devolve (o nome fica: ele ja nao esta em
+// Membros). Resolvida pelo "Recebido", com Como 'estoque' (voltou pro
+// Estoque ADM, com a ENTRADA) ou 'guardado' (recebido, sem voltar).
+//
+// Os kits: o que cada acontecimento pede. Uma linha por kit - 'entrada'
+// (quem entra no clube), 'saida' (o que quem sai devolve) e 'grau-I' a
+// 'grau-X' (quem sobe pra aquele grau). Itens em JSON:
+// [{ material, materialId, quantidade, seTiver }]. Sem linha vale o padrao
+// (KITS_PADRAO_PENDENCIAS_ADM); linha com [] e kit vazio de proposito.
+// "seTiver": so na devolucao - o item vem marcado so se o Estoque ADM tem
+// saida dele pra essa pessoa (o colete).
+var ABA_PENDENCIAS_ADM_KITS = 'PendenciasADMKits';
+var CAB_PENDENCIAS_ADM_KITS = ['Kit', 'Itens', 'Atualizado em'];
+var KITS_PADRAO_PENDENCIAS_ADM = {
+  entrada: [{ material: 'Camisa oficial', materialId: '', quantidade: 1, seTiver: false }],
+  saida: [{ material: 'Colete', materialId: '', quantidade: 1, seTiver: true },
+    { material: 'Camisa oficial', materialId: '', quantidade: 1, seTiver: false }]
+};
+// As sugestoes: o servidor anota quando um integrante entra (salvarMembro,
+// que tambem e o caminho da ficha aprovada), sobe de grau ou e desligado
+// (registrarMovimento). O Regional ve nas Pendencias e cria ou ignora.
+// Motivo: 'entrada', 'grau' ou 'saida'. Situacao: 'aberta', 'criada' ou
+// 'ignorada'. Divisao e Grau sao um retrato de quando aconteceu.
+var ABA_PENDENCIAS_ADM_SUGESTOES = 'PendenciasADMSugestoes';
+var CAB_PENDENCIAS_ADM_SUGESTOES = ['ID', 'Quando', 'Motivo', 'ID Membro', 'Membro', 'Divisao', 'Grau', 'Situacao', 'Resolvida em'];
 // O planejador de Acoes Sociais (21/10/2026): cada divisao monta o proprio,
 // e ele nao mexe em nada do resto do app - so planeja. Tres abas:
 //   Ideias - o banco de acoes possiveis da divisao;
@@ -383,6 +433,9 @@ var ACOES_PROTEGIDAS = [
   'membroMovimentar', 'movimentos', 'membroConfirmarGrau',
   // Estoque administrativo: inclusive a leitura e exclusiva do Regional.
   'estoqueAdm', 'estoqueAdmMovimentar', 'estoqueAdmAnular', 'estoqueAdmTipo', 'estoqueAdmExcluir',
+  // As Pendencias do ADM (10/12/2026): so do Regional, como o estoque.
+  'pendenciaAdmSalvar', 'pendenciaAdmSituacao', 'pendenciaAdmEntregar', 'pendenciaAdmChegou', 'pendenciaAdmExcluir',
+  'pendenciaAdmReceber', 'pendenciaAdmKitSalvar', 'pendenciaAdmSugestaoCriar', 'pendenciaAdmSugestaoIgnorar',
   // O planejador de Acoes Sociais de cada divisao.
   'acoesSociais', 'acaoSocialIdeiaSalvar', 'acaoSocialIdeiaRemover', 'acaoSocialAgendaSalvar',
   'acaoSocialAgendaRemover', 'acaoSocialTextoSalvar', 'acaoSocialTextoRemover', 'acoesSociaisImportar',
@@ -476,6 +529,15 @@ function executar(action, p) {
   if (action === 'estoqueAdmAnular') return comTrava(function () { return anularMovimentoEstoqueAdm(p); });
   if (action === 'estoqueAdmTipo') return comTrava(function () { return tipoMaterialEstoqueAdm(p); });
   if (action === 'estoqueAdmExcluir') return comTrava(function () { return excluirMovimentoEstoqueAdm(p); });
+  if (action === 'pendenciaAdmSalvar') return comTrava(function () { return salvarPendenciaAdm(p); });
+  if (action === 'pendenciaAdmSituacao') return comTrava(function () { return situacaoPendenciaAdm(p); });
+  if (action === 'pendenciaAdmEntregar') return comTrava(function () { return entregarPendenciasAdm(p); });
+  if (action === 'pendenciaAdmChegou') return comTrava(function () { return chegouPendenciaAdm(p); });
+  if (action === 'pendenciaAdmExcluir') return comTrava(function () { return excluirPendenciaAdm(p); });
+  if (action === 'pendenciaAdmReceber') return comTrava(function () { return receberDevolucoesAdm(p); });
+  if (action === 'pendenciaAdmKitSalvar') return comTrava(function () { return salvarKitPendenciaAdm(p); });
+  if (action === 'pendenciaAdmSugestaoCriar') return comTrava(function () { return criarDeSugestaoPendenciaAdm(p); });
+  if (action === 'pendenciaAdmSugestaoIgnorar') return comTrava(function () { return ignorarSugestaoPendenciaAdm(p); });
   if (action === 'acoesSociais') return lerAcoesSociais(String(p.divisao || ''), String(p.pin || ''));
   if (action === 'acaoSocialIdeiaSalvar') return comTrava(function () { return salvarIdeiaAcaoSocial(p); });
   if (action === 'acaoSocialIdeiaRemover') return comTrava(function () { return removerLinhaAcaoSocial(ABA_ACOES_SOCIAIS_IDEIAS, CAB_ACOES_SOCIAIS_IDEIAS, p); });
@@ -625,6 +687,10 @@ var ROTULOS_REGISTRO = {
   estoqueDoacoesMovimentar: 'Estoque Doações', estoqueDoacoesAnular: 'Estoque Doações: anulado',
   membroMovimentar: 'Entrada/Saída', membroConfirmarGrau: 'Grau confirmado',
   estoqueAdmMovimentar: 'Estoque ADM', estoqueAdmAnular: 'Estoque ADM: anulado', estoqueAdmTipo: 'Estoque ADM: tipo', estoqueAdmExcluir: 'Estoque ADM: anulado excluído',
+  pendenciaAdmSalvar: 'Pendências ADM', pendenciaAdmSituacao: 'Pendências ADM: situação', pendenciaAdmEntregar: 'Pendências ADM: entrega',
+  pendenciaAdmChegou: 'Pendências ADM: chegou', pendenciaAdmExcluir: 'Pendências ADM: excluída',
+  pendenciaAdmReceber: 'Pendências ADM: devolução recebida', pendenciaAdmKitSalvar: 'Pendências ADM: kit',
+  pendenciaAdmSugestaoCriar: 'Pendências ADM: sugestão aceita', pendenciaAdmSugestaoIgnorar: 'Pendências ADM: sugestão ignorada',
   acaoSocialIdeiaSalvar: 'Ações Sociais: ideia', acaoSocialIdeiaRemover: 'Ações Sociais: ideia apagada',
   acaoSocialAgendaSalvar: 'Ações Sociais: agenda', acaoSocialAgendaRemover: 'Ações Sociais: tirada da agenda',
   acaoSocialTextoSalvar: 'Ações Sociais: texto', acaoSocialTextoRemover: 'Ações Sociais: texto apagado',
@@ -745,6 +811,31 @@ function contextoAntesDoRegistro(action, p) {
     var m = acharLinha(aba(ABA_ESTOQUE_ADM_MOV, CAB_ESTOQUE_ADM_MOV), function (l) { return String(l[0]) === id; });
     return m ? { material: String(m.valores[4] || ''), quantidade: String(m.valores[5] || ''), tipo: String(m.valores[2] || '') } : {};
   }
+  if (action === 'pendenciaAdmSalvar') {
+    return { destino: String(p.destinoTipo) === 'membro' ? nomeDe(ABA_MEMBROS, CAB_MEMBROS, String(p.destinoId || '')) : '',
+      nomes: id ? nomesPendenciasAdm([id]) : '' };
+  }
+  if (action === 'pendenciaAdmSituacao') return { nomes: nomesPendenciasAdm(listaDe(p.ids)) };
+  if (action === 'pendenciaAdmChegou' || action === 'pendenciaAdmExcluir') return { nomes: nomesPendenciasAdm([id]) };
+  if (action === 'pendenciaAdmReceber') {
+    var recebidos = Array.isArray(p.itens) ? p.itens : parseOuVazio(p.itens, []);
+    recebidos = Array.isArray(recebidos) ? recebidos : [];
+    return { nomes: nomesPendenciasAdm(recebidos.map(function (x) { return String((x && x.id) || ''); })),
+      voltaram: recebidos.filter(function (x) { return x && (x.volta === true || String(x.volta) === 'true'); }).length };
+  }
+  if (action === 'pendenciaAdmSugestaoCriar' || action === 'pendenciaAdmSugestaoIgnorar') {
+    var ss = planilha().getSheetByName(ABA_PENDENCIAS_ADM_SUGESTOES);
+    var sl = ss ? acharLinha(ss, function (l) { return String(l[0]) === id; }) : null;
+    return sl ? { nome: String(sl.valores[4] || ''), motivo: String(sl.valores[2] || ''), grau: String(sl.valores[6] || '') } : {};
+  }
+  if (action === 'pendenciaAdmEntregar') {
+    var pedido = Array.isArray(p.itens) ? p.itens : parseOuVazio(p.itens, []);
+    pedido = Array.isArray(pedido) ? pedido : [];
+    return {
+      nomes: nomesPendenciasAdm(pedido.map(function (x) { return String((x && x.id) || ''); })),
+      total: pedido.reduce(function (s, x) { return s + (Number(x && x.quantidade) || 0); }, 0)
+    };
+  }
   if (action === 'estoqueDoacoesAnular') {
     var d = acharLinha(aba(ABA_ESTOQUE_DOACOES_MOV, CAB_ESTOQUE_DOACOES_MOV), function (l) { return String(l[0]) === id; });
     return d ? { material: String(d.valores[5] || ''), quantidade: String(d.valores[7] || ''), medida: String(d.valores[6] || ''), divisao: String(d.valores[1] || '') } : {};
@@ -830,6 +921,24 @@ function detalheDoRegistro(a, p, r, antes) {
         String(p.tipo) === 'saida' ? 'para ' + (p.destinoTipo === 'divisao' ? div(p.destinoId) : (antes.destino || p.destinoId)) : '', dia(p.data)]; break;
     case 'estoqueAdmAnular': case 'estoqueAdmExcluir': x = [antes.tipo ? oQue(antes.tipo) : '', antes.quantidade ? antes.quantidade + ' un' : '', antes.material || 'lançamento ' + p.id]; break;
     case 'estoqueAdmTipo': x = [antes.material || p.id, '→ ' + p.tipo]; break;
+    case 'pendenciaAdmSalvar':
+      x = [String(p.tipo) === 'tarefa' ? 'Tarefa' : 'Entrega', linhaCurta(p.materialNome, 60) || antes.nomes,
+        String(p.tipo) === 'tarefa' ? '' : String(p.quantidade || '') + ' un',
+        p.destinoTipo ? 'para ' + (p.destinoTipo === 'divisao' ? div(p.destinoId) : (antes.destino || p.destinoId)) : '',
+        p.prazo ? 'até ' + dia(p.prazo) : '', p.id ? 'editada' : 'nova']; break;
+    case 'pendenciaAdmSituacao':
+      x = [({ encomendar: 'Encomendado', desencomendar: 'Voltou pra falta', concluir: 'Concluída', entregueFora: 'Entregue fora do estoque', reabrir: 'Reaberta' })[p.acao] || p.acao,
+        antes.nomes]; break;
+    case 'pendenciaAdmEntregar': x = [antes.nomes, antes.total ? antes.total + ' un' : '', 'saída no Estoque ADM']; break;
+    case 'pendenciaAdmChegou': x = [antes.nomes, String(p.quantidade || '') + ' un', 'entrada no Estoque ADM']; break;
+    case 'pendenciaAdmExcluir': x = [antes.nomes || p.id]; break;
+    case 'pendenciaAdmReceber': x = [antes.nomes, antes.voltaram ? antes.voltaram + ' de volta ao estoque' : 'nada voltou ao estoque']; break;
+    case 'pendenciaAdmKitSalvar':
+      x = [p.kit === 'entrada' ? 'Kit de entrada' : p.kit === 'saida' ? 'Kit de saída' : 'Kit do grau ' + String(p.kit || '').slice(5),
+        quantosRegistro(p.itens) + ' itens']; break;
+    case 'pendenciaAdmSugestaoCriar': case 'pendenciaAdmSugestaoIgnorar':
+      x = [antes.nome || p.id, antes.motivo === 'entrada' ? 'entrou' : antes.motivo === 'grau' ? 'subiu pro ' + antes.grau : antes.motivo === 'saida' ? 'saiu' : '',
+        a === 'pendenciaAdmSugestaoCriar' ? quantosRegistro(p.itens) + ' pendências' : '']; break;
     case 'acaoSocialIdeiaSalvar': x = [div(p.divisao), p.nome]; break;
     case 'acaoSocialAgendaSalvar': x = [div(p.divisao), mes(p.mes), p.acao || '', p.situacao]; break;
     case 'acaoSocialTextoSalvar': x = [div(p.divisao), p.titulo]; break;
@@ -1322,6 +1431,10 @@ function salvarMembro(p) {
     linha[3] = destino ? ESCOPOS_NOME[destino] : achado.valores[3];
     s.getRange(achado.indice, 1, 1, linha.length).setValues([linha]);
     if (p.entrada !== undefined && p.entrada !== null) gravarDataDeIngresso(s, achado.indice, String(id), validarDataDeIngresso(p.entrada));
+    // Subiu de grau: a sugestao do kit do grau novo nas Pendencias do ADM.
+    if (subiuDeGrau(achado.valores[2], p.grau)) {
+      anotarSugestaoPendenciaAdm('grau', { id: id, nome: p.nome, divisao: linha[3], grau: p.grau });
+    }
     if (nivel) {
       renomearEmPresencas(2, id, p.nome);
       return mudarDeNivel(s, achado, nivel, origem, destino, String(id), String(p.nome), String(p.grau || ''));
@@ -1335,6 +1448,8 @@ function salvarMembro(p) {
     range.setValues([linha.concat(['', '', entrada, ''])]);
     var chave = CHAVE_POR_NOME_DIVISAO[String(p.divisao || '')];
     if (chave) anotarMovimento(entrada, chave, id, p.nome, p.grau || '', 'entrada', '');
+    // Entrou no clube (tambem a ficha aprovada): o kit de entrada.
+    anotarSugestaoPendenciaAdm('entrada', { id: id, nome: p.nome, divisao: p.divisao, grau: p.grau || '' });
   }
   renomearEmPresencas(2, id, p.nome);
   return { ok: true, id: id };
@@ -1516,6 +1631,9 @@ function removerMembro(id) {
     if (s) apagarLinhas(s, function (l) { return String(l[par[1]]) === mid; });
   });
   devolverPretendente(mid);
+  // Cadastro feito errado: a sugestao de kit que ele gerou sai junto.
+  var sugestoes = planilha().getSheetByName(ABA_PENDENCIAS_ADM_SUGESTOES);
+  if (sugestoes) apagarLinhas(sugestoes, function (l) { return String(l[3]) === mid && String(l[7]) === 'aberta'; });
   return { ok: true };
 }
 
@@ -3118,7 +3236,10 @@ function dataISOValidaEstoqueAdm(v) {
   return t;
 }
 
-function dadosEstoqueAdm() {
+// As pendencias vem junto (10/12/2026): a tela delas precisa do saldo, e o
+// Estoque ADM mostra quanto de cada material ja esta reservado - uma ida so
+// a planilha pras duas. `semPendencias` e pra conta interna do saldo.
+function dadosEstoqueAdm(semPendencias) {
   var itens = linhas(aba(ABA_ESTOQUE_ADM_ITENS, CAB_ESTOQUE_ADM_ITENS))
     .filter(function (l) { return l[0] && String(l[1] || '').trim(); })
     .map(function (l) {
@@ -3152,7 +3273,9 @@ function dadosEstoqueAdm() {
     return b.data.localeCompare(a.data) || b._ordem - a._ordem;
   });
   movimentos.forEach(function (m) { delete m._ordem; });
-  return { ok: true, itens: itens, movimentos: movimentos };
+  if (semPendencias) return { ok: true, itens: itens, movimentos: movimentos };
+  return { ok: true, itens: itens, movimentos: movimentos, pendencias: lerPendenciasAdm(itens),
+    kits: lerKitsPendenciasAdm(), sugestoes: lerSugestoesPendenciasAdm() };
 }
 
 function lerEstoqueAdm(p) {
@@ -3200,7 +3323,7 @@ function destinoEstoqueAdm(tipo, id) {
 }
 
 function saldoMaterialEstoqueAdm(materialId) {
-  var item = dadosEstoqueAdm().itens.filter(function (x) { return x.id === String(materialId); })[0];
+  var item = dadosEstoqueAdm(true).itens.filter(function (x) { return x.id === String(materialId); })[0];
   return item ? Number(item.quantidade) : 0;
 }
 
@@ -3222,6 +3345,13 @@ function movimentarEstoqueAdm(p) {
     destino = destinoEstoqueAdm(p.destinoTipo, p.destinoId);
   }
   var observacao = String(p.observacao || '').trim().replace(/\s+/g, ' ').slice(0, 200);
+  gravarMovimentoEstoqueAdm(data, tipo, material, quantidade, destino, observacao);
+  return dadosEstoqueAdm();
+}
+
+// Uma linha no livro do Estoque ADM. Usada tambem pelas Pendencias (a
+// entrega e a chegada lancam aqui, do mesmo jeito que o Movimentar).
+function gravarMovimentoEstoqueAdm(data, tipo, material, quantidade, destino, observacao) {
   var valores = [novoId(), data, tipo, material.id, material.nome, quantidade,
     destino.tipo, destino.id, destino.nome, observacao, agora(), ''];
   var s = aba(ABA_ESTOQUE_ADM_MOV, CAB_ESTOQUE_ADM_MOV);
@@ -3229,7 +3359,6 @@ function movimentarEstoqueAdm(p) {
   s.getRange(linha, 1, 1, CAB_ESTOQUE_ADM_MOV.length).setNumberFormat('@');
   s.getRange(linha, 6).setNumberFormat('0');
   s.getRange(linha, 1, 1, CAB_ESTOQUE_ADM_MOV.length).setValues([valores]);
-  return dadosEstoqueAdm();
 }
 
 // O tipo de um material ja cadastrado: a resposta do "Onde colocar?", a
@@ -3279,6 +3408,524 @@ function anularMovimentoEstoqueAdm(p) {
   }
   s.getRange(achado.indice, 12).setValue(agora());
   return dadosEstoqueAdm();
+}
+
+// ---------- PENDENCIAS DO ADM REGIONAL ----------
+// Ver CAB_PENDENCIAS_ADM e PLANO-PENDENCIAS-ADM.md. Exclusivas do Regional,
+// como o Estoque ADM (a mesma guarda, exigirRegionalEstoqueAdm). Chegam ao
+// app junto com o estoque (dadosEstoqueAdm), e toda gravacao devolve os dois.
+//
+// O aviso de estoque (tem / parte / nao tem) NAO e gravado: o app calcula
+// pelo saldo de hoje (js/dominio/pendencias-adm.js). Aqui so as regras que
+// protegem a planilha: a entrega nunca passa do saldo nem do que falta, e o
+// lote e tudo ou nada.
+
+var SITUACOES_PENDENCIA_ADM = ['aberta', 'encomendado', 'resolvida'];
+var ACOES_SITUACAO_PENDENCIA_ADM = ['encomendar', 'desencomendar', 'concluir', 'entregueFora', 'reabrir'];
+
+function hojePendenciasAdm() { return Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd'); }
+
+// Texto livre arrumado: uma linha, cortado, e sem comeco de formula.
+function textoPendenciaAdm(v, max) { return linhaCurta(v, max).replace(/^[=+\-@\s]+/, ''); }
+
+var TIPOS_PENDENCIA_ADM = ['entrega', 'devolucao', 'tarefa'];
+
+function pendenciaAdmDaLinha(l) {
+  var tipo = TIPOS_PENDENCIA_ADM.indexOf(String(l[1])) !== -1 ? String(l[1]) : 'entrega';
+  var situacao = SITUACOES_PENDENCIA_ADM.indexOf(String(l[2])) !== -1 ? String(l[2]) : 'aberta';
+  if (tipo !== 'entrega' && situacao === 'encomendado') situacao = 'aberta';
+  var entregue = Number(l[6]);
+  return {
+    id: String(l[0]), tipo: tipo, situacao: situacao,
+    materialId: String(l[3] || ''), material: String(l[4] || ''),
+    quantidade: tipo !== 'tarefa' ? (quantidadeEstoqueAdmValida(l[5]) || 1) : 0,
+    entregue: tipo === 'entrega' && isFinite(entregue) && entregue > 0 ? Math.floor(entregue) : 0,
+    destinoTipo: String(l[7] || ''), destinoId: String(l[8] || ''), destinoNome: String(l[9] || ''),
+    prazo: dataISOValidaEstoqueAdm(formatarData(l[10])), observacao: String(l[11] || ''),
+    criadaEm: String(l[12] || ''), encomendadoEm: formatarData(l[13]), resolvidaEm: formatarData(l[14]),
+    como: String(l[15] || '')
+  };
+}
+
+function linhaDaPendenciaAdm(p, operacao) {
+  var entrega = p.tipo === 'entrega';
+  return [p.id, p.tipo, p.situacao, p.materialId || '', p.material || '', p.tipo !== 'tarefa' ? String(p.quantidade) : '',
+    entrega ? String(p.entregue || 0) : '', p.destinoTipo || '', p.destinoId || '', p.destinoNome || '',
+    p.prazo || '', p.observacao || '', p.criadaEm || '', p.encomendadoEm || '', p.resolvidaEm || '',
+    p.como || '', operacao || ''];
+}
+
+// A entrega digitada antes de o material existir (ID Material vazio) ganha
+// o id do material com o mesmo nome, se ele ja estiver no estoque.
+function lerPendenciasAdm(itens) {
+  var porNome = {};
+  (itens || []).forEach(function (x) { porNome[chaveDoItem(x.nome)] = x.id; });
+  return linhas(aba(ABA_PENDENCIAS_ADM, CAB_PENDENCIAS_ADM))
+    .filter(function (l) { return l[0]; })
+    .map(function (l) {
+      var p = pendenciaAdmDaLinha(l);
+      if (p.tipo !== 'tarefa' && !p.materialId) p.materialId = porNome[chaveDoItem(p.material)] || '';
+      return p;
+    });
+}
+
+function acharPendenciaAdm(s, id) {
+  var achado = acharLinha(s, function (l) { return String(l[0]) === String(id); });
+  if (!achado) return null;
+  return { indice: achado.indice, p: pendenciaAdmDaLinha(achado.valores), operacao: String(achado.valores[16] || '') };
+}
+
+function gravarPendenciaAdm(s, indice, p, operacao) {
+  gravarLinhaComoTexto(s, indice, linhaDaPendenciaAdm(p, operacao));
+}
+
+// "Colete (Costa)": como a pendencia aparece num erro.
+function rotuloPendenciaAdm(p) { return p.material + (p.destinoNome ? ' (' + p.destinoNome + ')' : ''); }
+
+// O material escolhido (um do estoque) ou digitado. Digitado com o nome de
+// um que ja existe vira ele; senao fica so o nome - o material so nasce no
+// estoque quando chega (chegouPendenciaAdm) ou entra pelo Movimentar.
+function materialDaPendenciaAdm(materialId, materialNome) {
+  var cadastro = linhas(aba(ABA_ESTOQUE_ADM_ITENS, CAB_ESTOQUE_ADM_ITENS));
+  var id = String(materialId || '');
+  if (id) {
+    var existente = cadastro.filter(function (l) { return String(l[0]) === id; })[0];
+    if (!existente) throw new Error('Material nao encontrado');
+    return { id: id, nome: String(existente[1] || '').trim() };
+  }
+  var nome = textoPendenciaAdm(materialNome, 60);
+  if (!nome) throw new Error('Escolha o material ou escreva o nome');
+  var igual = cadastro.filter(function (l) { return String(l[1] || '').trim() && chaveDoItem(l[1]) === chaveDoItem(nome); })[0];
+  return igual ? { id: String(igual[0]), nome: String(igual[1]).trim() } : { id: '', nome: nome };
+}
+
+// A entrega sempre tem pra quem (como a saida do estoque); a tarefa pode
+// nao ter.
+function destinoPendenciaAdm(tipo, destinoTipo, destinoId) {
+  if (tipo === 'tarefa' && !String(destinoTipo || '')) return { tipo: '', id: '', nome: '' };
+  return destinoEstoqueAdm(destinoTipo, destinoId);
+}
+
+function salvarPendenciaAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var s = aba(ABA_PENDENCIAS_ADM, CAB_PENDENCIAS_ADM);
+  var id = String(p.id || '');
+  var achada = id ? acharPendenciaAdm(s, id) : null;
+  if (id && !achada) throw new Error('Pendencia nao encontrada');
+  if (achada && achada.p.situacao === 'resolvida') throw new Error('Esta pendencia ja foi resolvida. Reabra antes de editar');
+  var tipo = achada ? achada.p.tipo : (TIPOS_PENDENCIA_ADM.indexOf(String(p.tipo || '')) !== -1 ? String(p.tipo) : 'entrega');
+  var prazo = '';
+  if (String(p.prazo || '')) {
+    prazo = dataISOValidaEstoqueAdm(p.prazo);
+    if (!prazo) throw new Error('Prazo invalido');
+  }
+  var pend = achada ? achada.p : {
+    id: novoId(), tipo: tipo, situacao: 'aberta', entregue: 0,
+    criadaEm: Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd HH:mm:ss'),
+    encomendadoEm: '', resolvidaEm: '', como: ''
+  };
+  if (tipo !== 'tarefa') {
+    var quantidade = quantidadeEstoqueAdmValida(p.quantidade);
+    if (!quantidade) throw new Error('Informe uma quantidade inteira entre 1 e 100000');
+    if (quantidade <= (pend.entregue || 0)) throw new Error('Ja foram entregues ' + pend.entregue + '. A quantidade tem de ser maior que isso');
+    var material = materialDaPendenciaAdm(p.materialId, p.materialNome);
+    pend.materialId = material.id;
+    pend.material = material.nome;
+    pend.quantidade = quantidade;
+  } else {
+    var texto = textoPendenciaAdm(p.materialNome, 120);
+    if (!texto) throw new Error('Escreva a tarefa');
+    pend.materialId = '';
+    pend.material = texto;
+    pend.quantidade = 0;
+  }
+  // Editar sem mexer no "pra quem" mantem o gravado: a devolucao e de quem
+  // ja saiu do cadastro, e nao passaria na conferencia.
+  var mesmoDestino = achada && String(p.destinoTipo || '') === achada.p.destinoTipo && String(p.destinoId || '') === achada.p.destinoId;
+  var destino = mesmoDestino
+    ? { tipo: achada.p.destinoTipo, id: achada.p.destinoId, nome: achada.p.destinoNome }
+    : destinoPendenciaAdm(tipo, p.destinoTipo, p.destinoId);
+  pend.destinoTipo = destino.tipo;
+  pend.destinoId = destino.id;
+  pend.destinoNome = destino.nome;
+  pend.prazo = prazo;
+  pend.observacao = textoPendenciaAdm(p.observacao, 200);
+  gravarPendenciaAdm(s, achada ? achada.indice : s.getLastRow() + 1, pend, achada ? achada.operacao : '');
+  return dadosEstoqueAdm();
+}
+
+// Encomendar, voltar pra "falta", concluir a tarefa, entregue fora do
+// estoque e reabrir - uma ou varias de uma vez (o "marcar tudo como
+// encomendado"). Confere todas antes de gravar a primeira: tudo ou nada.
+function situacaoPendenciaAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var acao = String(p.acao || '');
+  if (ACOES_SITUACAO_PENDENCIA_ADM.indexOf(acao) === -1) throw new Error('Acao invalida');
+  var ids = listaDe(p.ids);
+  if (!ids.length) throw new Error('Escolha a pendencia');
+  var s = aba(ABA_PENDENCIAS_ADM, CAB_PENDENCIAS_ADM);
+  var alvos = ids.map(function (id) {
+    var a = acharPendenciaAdm(s, id);
+    if (!a) throw new Error('Pendencia nao encontrada');
+    return a;
+  });
+  alvos.forEach(function (a) {
+    var x = a.p;
+    var nome = rotuloPendenciaAdm(x);
+    if (acao === 'reabrir') {
+      if (x.situacao !== 'resolvida') throw new Error(nome + ' nao esta resolvida');
+      return;
+    }
+    if (x.situacao === 'resolvida') throw new Error(nome + ' ja foi resolvida');
+    if (acao === 'concluir' && x.tipo !== 'tarefa') throw new Error(nome + ': isso so vale pra tarefa');
+    if ((acao === 'encomendar' || acao === 'desencomendar' || acao === 'entregueFora') && x.tipo !== 'entrega') throw new Error(nome + ': isso so vale pra entrega');
+    if (acao === 'desencomendar' && x.situacao !== 'encomendado') throw new Error(nome + ' nao esta encomendada');
+  });
+  var hoje = hojePendenciasAdm();
+  alvos.forEach(function (a) {
+    var x = a.p;
+    if (acao === 'encomendar') {
+      if (x.situacao === 'encomendado') return;
+      x.situacao = 'encomendado';
+      x.encomendadoEm = hoje;
+    } else if (acao === 'desencomendar') {
+      x.situacao = 'aberta';
+      x.encomendadoEm = '';
+    } else if (acao === 'concluir' || acao === 'entregueFora') {
+      x.situacao = 'resolvida';
+      x.resolvidaEm = hoje;
+      x.como = acao === 'concluir' ? 'concluida' : 'fora';
+    } else {
+      // Reabrir nao desfaz o que saiu do estoque: isso se corrige anulando
+      // o lancamento no Estoque ADM (a tela avisa). A pendencia volta inteira.
+      x.situacao = 'aberta';
+      x.entregue = 0;
+      x.encomendadoEm = '';
+      x.resolvidaEm = '';
+      x.como = '';
+    }
+    gravarPendenciaAdm(s, a.indice, x, a.operacao);
+  });
+  return dadosEstoqueAdm();
+}
+
+// O pedido de entrega: [{ id, quantidade }] (vem como texto JSON pelo GET).
+function pedidoDeEntregaAdm(v) {
+  var lista = Array.isArray(v) ? v : parseOuVazio(v, null);
+  if (!Array.isArray(lista) || !lista.length) throw new Error('Escolha o que entregar');
+  return lista.map(function (x) { return { id: String((x && x.id) || ''), quantidade: x && x.quantidade }; });
+}
+
+// Entregar uma ou varias (o lote): cada uma lanca a SAIDA no Estoque ADM
+// pra quem ela e, e soma no "Entregue". Completa, fica resolvida. Tudo ou
+// nada: se uma nao passar (saldo, quantidade, integrante que saiu), nenhuma
+// e gravada e o erro diz qual. `op` e o codigo do pedido: repetido, nao
+// lanca de novo.
+function entregarPendenciasAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var pedido = pedidoDeEntregaAdm(p.itens);
+  var op = linhaCurta(p.op, 40);
+  var s = aba(ABA_PENDENCIAS_ADM, CAB_PENDENCIAS_ADM);
+  var vistos = {};
+  var alvos = pedido.map(function (x) {
+    if (vistos[x.id]) throw new Error('Pendencia repetida no pedido');
+    vistos[x.id] = true;
+    var a = acharPendenciaAdm(s, x.id);
+    if (!a) throw new Error('Pendencia nao encontrada');
+    return { a: a, quantidade: quantidadeEstoqueAdmValida(x.quantidade) };
+  });
+  if (op && alvos.every(function (x) { return x.a.operacao === op; })) return dadosEstoqueAdm();
+
+  var itens = dadosEstoqueAdm(true).itens;
+  var porId = {};
+  var porNome = {};
+  itens.forEach(function (x) { porId[x.id] = x; porNome[chaveDoItem(x.nome)] = x; });
+  var usado = {};
+  alvos.forEach(function (x) {
+    var pend = x.a.p;
+    var nome = rotuloPendenciaAdm(pend);
+    if (pend.tipo !== 'entrega') throw new Error(nome + ': isso so vale pra entrega');
+    if (pend.situacao === 'resolvida') throw new Error(nome + ' ja foi resolvida');
+    if (!x.quantidade) throw new Error(nome + ': informe uma quantidade inteira');
+    var falta = pend.quantidade - pend.entregue;
+    if (x.quantidade > falta) throw new Error(nome + ': so falta' + (falta === 1 ? '' : 'm') + ' ' + falta);
+    x.material = (pend.materialId && porId[pend.materialId]) || porNome[chaveDoItem(pend.material)];
+    if (!x.material) throw new Error(pend.material + ' ainda nao esta no Estoque ADM');
+    try {
+      x.destino = destinoEstoqueAdm(pend.destinoTipo, pend.destinoId);
+    } catch (e) {
+      throw new Error(nome + ': ' + (pend.destinoTipo === 'membro' ? 'o integrante nao esta mais no cadastro. Edite a pendencia' : String(e.message || e)));
+    }
+    usado[x.material.id] = (usado[x.material.id] || 0) + x.quantidade;
+  });
+  Object.keys(usado).forEach(function (mid) {
+    if (usado[mid] > porId[mid].quantidade) {
+      throw new Error('Nao tem ' + porId[mid].nome + ' suficiente: pedido ' + usado[mid] + ', saldo ' + porId[mid].quantidade);
+    }
+  });
+
+  var hoje = hojePendenciasAdm();
+  alvos.forEach(function (x) {
+    var pend = x.a.p;
+    gravarMovimentoEstoqueAdm(hoje, 'saida', { id: x.material.id, nome: x.material.nome }, x.quantidade, x.destino,
+      'Entrega de pendência' + (pend.observacao ? ' · ' + pend.observacao : ''));
+    pend.entregue += x.quantidade;
+    pend.materialId = x.material.id;
+    pend.material = x.material.nome;
+    if (pend.entregue >= pend.quantidade) {
+      pend.situacao = 'resolvida';
+      pend.resolvidaEm = hoje;
+      pend.como = 'estoque';
+    }
+    gravarPendenciaAdm(s, x.a.indice, pend, op);
+  });
+  return dadosEstoqueAdm();
+}
+
+// "Chegou": a encomenda chegou. Lanca a ENTRADA no Estoque ADM (criando o
+// material, se a pendencia foi digitada) e a pendencia volta a "aberta" -
+// agora com estoque, o app mostra ✅. A quantidade pode ser maior que a da
+// pendencia (pediu 10 patches pra varios).
+function chegouPendenciaAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var s = aba(ABA_PENDENCIAS_ADM, CAB_PENDENCIAS_ADM);
+  var a = acharPendenciaAdm(s, String(p.id || ''));
+  if (!a) throw new Error('Pendencia nao encontrada');
+  var op = linhaCurta(p.op, 40);
+  if (op && a.operacao === op) return dadosEstoqueAdm();
+  var pend = a.p;
+  if (pend.tipo !== 'entrega') throw new Error('So entrega tem chegada');
+  if (pend.situacao === 'resolvida') throw new Error('Esta pendencia ja foi resolvida');
+  var quantidade = quantidadeEstoqueAdmValida(p.quantidade);
+  if (!quantidade) throw new Error('Informe uma quantidade inteira entre 1 e 100000');
+  var cadastro = linhas(aba(ABA_ESTOQUE_ADM_ITENS, CAB_ESTOQUE_ADM_ITENS));
+  var temId = pend.materialId && cadastro.some(function (l) { return String(l[0]) === pend.materialId; });
+  var material = materialEstoqueAdm(temId ? pend.materialId : '', pend.material, p.materialTipo);
+  gravarMovimentoEstoqueAdm(hojePendenciasAdm(), 'entrada', material, quantidade, { tipo: '', id: '', nome: '' },
+    'Chegou' + (pend.destinoNome ? ' · pendência de ' + pend.destinoNome : ''));
+  pend.materialId = material.id;
+  pend.material = material.nome;
+  if (pend.situacao === 'encomendado') pend.situacao = 'aberta';
+  gravarPendenciaAdm(s, a.indice, pend, op);
+  return dadosEstoqueAdm();
+}
+
+// Excluir de vez: so a que ainda esta aberta. A resolvida e historico
+// (reabrir primeiro, se foi engano). O Registro guarda o que era.
+function excluirPendenciaAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var s = aba(ABA_PENDENCIAS_ADM, CAB_PENDENCIAS_ADM);
+  var a = acharPendenciaAdm(s, String(p.id || ''));
+  if (!a) throw new Error('Pendencia nao encontrada');
+  if (a.p.situacao === 'resolvida') throw new Error('Pendencia resolvida nao pode ser excluida. Reabra antes, se foi engano');
+  s.deleteRow(a.indice);
+  return dadosEstoqueAdm();
+}
+
+// ---------- Etapa 2: devolucao, kits e sugestoes ----------
+
+// "Recebido": uma ou varias devolucoes (o lote da aba Por integrante). Cada
+// item diz se volta pro estoque: sim lanca a ENTRADA no Estoque ADM
+// (cadastrando o material, se preciso); nao so fecha. Tudo ou nada, com o
+// codigo `op` como na entrega. itens: [{ id, volta, materialTipo }].
+function receberDevolucoesAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var lista = Array.isArray(p.itens) ? p.itens : parseOuVazio(p.itens, null);
+  if (!Array.isArray(lista) || !lista.length) throw new Error('Escolha o que foi recebido');
+  var op = linhaCurta(p.op, 40);
+  var s = aba(ABA_PENDENCIAS_ADM, CAB_PENDENCIAS_ADM);
+  var vistos = {};
+  var alvos = lista.map(function (x) {
+    var id = String((x && x.id) || '');
+    if (vistos[id]) throw new Error('Pendencia repetida no pedido');
+    vistos[id] = true;
+    var a = acharPendenciaAdm(s, id);
+    if (!a) throw new Error('Pendencia nao encontrada');
+    return { a: a, volta: x.volta === true || String(x.volta) === 'true', materialTipo: x.materialTipo };
+  });
+  if (op && alvos.every(function (x) { return x.a.operacao === op; })) return dadosEstoqueAdm();
+  alvos.forEach(function (x) {
+    var nome = rotuloPendenciaAdm(x.a.p);
+    if (x.a.p.tipo !== 'devolucao') throw new Error(nome + ': isso so vale pra devolucao');
+    if (x.a.p.situacao === 'resolvida') throw new Error(nome + ' ja foi recebida');
+  });
+  var hoje = hojePendenciasAdm();
+  var cadastro = linhas(aba(ABA_ESTOQUE_ADM_ITENS, CAB_ESTOQUE_ADM_ITENS));
+  alvos.forEach(function (x) {
+    var pend = x.a.p;
+    if (x.volta) {
+      var temId = pend.materialId && cadastro.some(function (l) { return String(l[0]) === pend.materialId; });
+      var material = materialEstoqueAdm(temId ? pend.materialId : '', pend.material, x.materialTipo);
+      gravarMovimentoEstoqueAdm(hoje, 'entrada', material, pend.quantidade, { tipo: '', id: '', nome: '' },
+        'Devolução' + (pend.destinoNome ? ' de ' + pend.destinoNome : ''));
+      pend.materialId = material.id;
+      pend.material = material.nome;
+      // O material novo entra no cadastro: o proximo da lista ja o ve.
+      cadastro = linhas(aba(ABA_ESTOQUE_ADM_ITENS, CAB_ESTOQUE_ADM_ITENS));
+    }
+    pend.situacao = 'resolvida';
+    pend.resolvidaEm = hoje;
+    pend.como = x.volta ? 'estoque' : 'guardado';
+    gravarPendenciaAdm(s, x.a.indice, pend, op);
+  });
+  return dadosEstoqueAdm();
+}
+
+var GRAUS_PENDENCIAS_ADM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+function chaveKitValida(k) {
+  k = String(k || '');
+  return k === 'entrada' || k === 'saida' || (k.indexOf('grau-') === 0 && GRAUS_PENDENCIAS_ADM.indexOf(k.slice(5)) !== -1);
+}
+
+// Os kits gravados: { chave: [itens] }. O que nao tem linha fica de fora
+// (vale o padrao - quem le e kitPendenciaAdm, aqui, e kitDe, no app).
+function lerKitsPendenciasAdm() {
+  var r = {};
+  var s = planilha().getSheetByName(ABA_PENDENCIAS_ADM_KITS);
+  if (!s) return r;
+  linhas(s).forEach(function (l) {
+    var k = String(l[0] || '');
+    var itens = parseOuVazio(String(l[1] || ''), null);
+    if (chaveKitValida(k) && Array.isArray(itens)) r[k] = itens;
+  });
+  return r;
+}
+
+function kitPendenciaAdm(chave, kits) {
+  if (kits.hasOwnProperty(chave)) return kits[chave];
+  return KITS_PADRAO_PENDENCIAS_ADM[chave] || [];
+}
+
+function salvarKitPendenciaAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var chave = String(p.kit || '');
+  if (!chaveKitValida(chave)) throw new Error('Kit desconhecido');
+  var lista = Array.isArray(p.itens) ? p.itens : parseOuVazio(p.itens, null);
+  if (!Array.isArray(lista)) throw new Error('Kit invalido');
+  if (lista.length > 20) throw new Error('No maximo 20 itens por kit');
+  var cadastro = linhas(aba(ABA_ESTOQUE_ADM_ITENS, CAB_ESTOQUE_ADM_ITENS));
+  var itens = lista.map(function (x) {
+    var material = textoPendenciaAdm(x && x.material, 60);
+    if (!material) throw new Error('Item do kit sem nome');
+    var quantidade = quantidadeEstoqueAdmValida(x.quantidade);
+    if (!quantidade) throw new Error('Informe uma quantidade inteira entre 1 e 100000');
+    var mid = String(x.materialId || '');
+    var existe = mid && cadastro.some(function (l) { return String(l[0]) === mid; });
+    return { material: material, materialId: existe ? mid : '', quantidade: quantidade,
+      seTiver: chave === 'saida' && (x.seTiver === true || String(x.seTiver) === 'true') };
+  });
+  var s = aba(ABA_PENDENCIAS_ADM_KITS, CAB_PENDENCIAS_ADM_KITS);
+  var achado = acharLinha(s, function (l) { return String(l[0]) === chave; });
+  gravarLinhaComoTexto(s, achado ? achado.indice : s.getLastRow() + 1, [chave, JSON.stringify(itens), agora()]);
+  return dadosEstoqueAdm();
+}
+
+// So as abertas: as criadas e ignoradas nao aparecem mais em lugar nenhum.
+function lerSugestoesPendenciasAdm() {
+  var s = planilha().getSheetByName(ABA_PENDENCIAS_ADM_SUGESTOES);
+  if (!s) return [];
+  return linhas(s).filter(function (l) { return l[0] && String(l[7]) === 'aberta'; }).map(function (l) {
+    return { id: String(l[0]), quando: String(l[1] || ''), motivo: String(l[2] || ''), membroId: String(l[3] || ''),
+      membro: String(l[4] || ''), divisao: String(l[5] || ''), grau: String(l[6] || '') };
+  });
+}
+
+// Quem subiu: o grau novo e mais alto (I e o mais alto, X o mais novo).
+function subiuDeGrau(antes, depois) {
+  var a = GRAUS_PENDENCIAS_ADM.indexOf(String(antes || ''));
+  var d = GRAUS_PENDENCIAS_ADM.indexOf(String(depois || ''));
+  return a !== -1 && d !== -1 && d < a;
+}
+
+// Anota a sugestao de um acontecimento, se o kit dele tem alguma coisa.
+// Chamada de dentro de salvarMembro e registrarMovimento: NUNCA derruba a
+// gravacao do integrante - qualquer erro aqui so vai pro log.
+function anotarSugestaoPendenciaAdm(motivo, m) {
+  try {
+    var kits = lerKitsPendenciasAdm();
+    var grau = String(m.grau || '');
+    var tem = motivo === 'entrada' ? kitPendenciaAdm('entrada', kits).length + (grau ? kitPendenciaAdm('grau-' + grau, kits).length : 0)
+      : motivo === 'grau' ? kitPendenciaAdm('grau-' + grau, kits).length
+      : kitPendenciaAdm('saida', kits).length;
+    if (!tem) return;
+    var s = aba(ABA_PENDENCIAS_ADM_SUGESTOES, CAB_PENDENCIAS_ADM_SUGESTOES);
+    var repetida = acharLinha(s, function (l) {
+      return String(l[3]) === String(m.id) && String(l[2]) === motivo && String(l[6]) === grau && String(l[7]) === 'aberta';
+    });
+    if (repetida) return;
+    gravarLinhaComoTexto(s, s.getLastRow() + 1, [novoId(), Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd HH:mm:ss'),
+      motivo, String(m.id), String(m.nome || ''), String(m.divisao || ''), grau, 'aberta', '']);
+  } catch (e) {
+    Logger.log('Sugestao de pendencia falhou: ' + e);
+  }
+}
+
+function acharSugestaoPendenciaAdm(id) {
+  var s = aba(ABA_PENDENCIAS_ADM_SUGESTOES, CAB_PENDENCIAS_ADM_SUGESTOES);
+  var a = acharLinha(s, function (l) { return String(l[0]) === String(id || ''); });
+  if (!a) throw new Error('Sugestao nao encontrada');
+  return { s: s, indice: a.indice, l: a.valores };
+}
+
+function fecharSugestaoPendenciaAdm(sug, situacao) {
+  sug.s.getRange(sug.indice, 8, 1, 2).setNumberFormat('@').setValues([[situacao, hojePendenciasAdm()]]);
+}
+
+// [Criar pendencias]: os itens marcados viram pendencias - entrega pra
+// quem entrou ou subiu, devolucao pra quem saiu - e a sugestao sai da lista.
+// itens: [{ materialId, materialNome, quantidade }], ja escolhidos na tela
+// (o tamanho da camisa, o colete dele).
+function criarDeSugestaoPendenciaAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var sug = acharSugestaoPendenciaAdm(p.id);
+  // Ja criada (o celular reenviou): devolve como esta.
+  if (String(sug.l[7]) === 'criada') return dadosEstoqueAdm();
+  if (String(sug.l[7]) !== 'aberta') throw new Error('Esta sugestao ja foi ignorada');
+  var lista = Array.isArray(p.itens) ? p.itens : parseOuVazio(p.itens, null);
+  if (!Array.isArray(lista) || !lista.length) throw new Error('Marque pelo menos um item, ou toque em Ignorar');
+  var motivo = String(sug.l[2] || '');
+  var membroId = String(sug.l[3] || ''), membro = String(sug.l[4] || '');
+  var destino;
+  if (motivo === 'saida') {
+    destino = { tipo: 'membro', id: membroId, nome: membro };
+  } else {
+    try { destino = destinoEstoqueAdm('membro', membroId); } catch (e) { throw new Error(membro + ' nao esta mais no cadastro. Toque em Ignorar'); }
+  }
+  var obs = motivo === 'entrada' ? 'Entrou no clube' : motivo === 'grau' ? 'Subiu pro grau ' + String(sug.l[6] || '') : 'Saiu do clube';
+  var novas = lista.map(function (x) {
+    var quantidade = quantidadeEstoqueAdmValida(x && x.quantidade);
+    if (!quantidade) throw new Error('Informe uma quantidade inteira entre 1 e 100000');
+    var material = materialDaPendenciaAdm(x.materialId, x.materialNome);
+    return {
+      id: novoId(), tipo: motivo === 'saida' ? 'devolucao' : 'entrega', situacao: 'aberta',
+      materialId: material.id, material: material.nome, quantidade: quantidade, entregue: 0,
+      destinoTipo: destino.tipo, destinoId: destino.id, destinoNome: destino.nome, prazo: '', observacao: obs,
+      criadaEm: Utilities.formatDate(new Date(), fuso(), 'yyyy-MM-dd HH:mm:ss'), encomendadoEm: '', resolvidaEm: '', como: ''
+    };
+  });
+  var s = aba(ABA_PENDENCIAS_ADM, CAB_PENDENCIAS_ADM);
+  novas.forEach(function (n) { gravarPendenciaAdm(s, s.getLastRow() + 1, n, ''); });
+  fecharSugestaoPendenciaAdm(sug, 'criada');
+  return dadosEstoqueAdm();
+}
+
+function ignorarSugestaoPendenciaAdm(p) {
+  exigirRegionalEstoqueAdm(p);
+  var sug = acharSugestaoPendenciaAdm(p.id);
+  if (String(sug.l[7]) === 'aberta') fecharSugestaoPendenciaAdm(sug, 'ignorada');
+  return dadosEstoqueAdm();
+}
+
+// "Colete → Costa, Patch X → Barra": o detalhe do Registro.
+function nomesPendenciasAdm(ids) {
+  var s = planilha().getSheetByName(ABA_PENDENCIAS_ADM);
+  if (!s) return '';
+  var lista = linhas(s);
+  return ids.map(function (id) {
+    var l = lista.filter(function (x) { return String(x[0]) === String(id); })[0];
+    if (!l) return '';
+    return String(l[4] || '') + (l[9] ? ' → ' + String(l[9]) : '');
+  }).filter(Boolean).join(', ');
 }
 
 // ---------- FUNCOES ESPECIAIS (BATEDORES E CAVEIRAS) ----------
@@ -3837,6 +4484,8 @@ function registrarMovimento(p) {
     apagarFicha(mid);
   }
   anotarMovimento(data, divisao, mid, nome, grau, tipo, motivo);
+  // Desligado: a devolucao (colete, camisa) nas Pendencias do ADM.
+  if (tipo === 'desligamento') anotarSugestaoPendenciaAdm('saida', { id: mid, nome: nome, divisao: String(l[3] || ''), grau: grau });
   return { ok: true, tipo: tipo, data: data, eventosAbertosTirados: tirados };
 }
 

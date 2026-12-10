@@ -30,6 +30,7 @@ import { acoes as acoesAdminCaixinha, atualizarValorCaixinha } from './telas/adm
 import { acoes as acoesAdminCaixinhaFinanceiro, escolherMesDoPeriodo } from './telas/admin-caixinha-financeiro.js';
 import { acoes as acoesAdminMovimentos } from './telas/admin-movimentos.js';
 import { acoes as acoesAdminEstoqueAdm, atualizarCampoEstoqueAdm } from './telas/admin-estoque-adm.js';
+import { acoes as acoesAdminPendenciasAdm, atualizarCampoPendenciasAdm } from './telas/admin-pendencias-adm.js';
 import { acoes as acoesAdminAcoesSociais, atualizarCampoAcaoSocial } from './telas/admin-acoes-sociais.js';
 import { acoes as acoesAdminCarteirinha, atualizarCampoCarteirinha } from './telas/admin-carteirinha.js';
 import { acoes as acoesAdminFuncoesEspeciais, atualizarCampoFuncoes } from './telas/admin-funcoes-especiais.js';
@@ -320,6 +321,7 @@ document.getElementById('app').addEventListener('input', (e) => {
     if (e.target.id === 'fin-data' && state.caixinhaFinForm) state.caixinhaFinForm.data = e.target.value;
     if (e.target.id === 'est-data' && state.estoqueForm) state.estoqueForm.data = e.target.value;
     atualizarCampoEstoqueAdm(e.target);
+    atualizarCampoPendenciasAdm(e.target);
     atualizarCampoAcaoSocial(e.target);
     atualizarCampoCarteirinha(e.target);
     atualizarCampoFuncoes(e.target);
@@ -337,6 +339,8 @@ document.getElementById('app').addEventListener('input', (e) => {
     return;
   }
   if (atualizarCampoEstoqueAdm(e.target)) return;
+  // As Pendencias do ADM: os campos so lembram; o seletor redesenha.
+  if (atualizarCampoPendenciasAdm(e.target)) return;
   // O formulario de ideia das Acoes Sociais: so lembra, sem redesenhar.
   if (atualizarCampoAcaoSocial(e.target)) return;
   // A carteirinha: os campos so lembram; a foto e reduzida e redesenha.
@@ -433,6 +437,7 @@ for (const [area, mapa] of Object.entries({
   acoesAdminCaixinhaFinanceiro,
   acoesAdminMovimentos,
   acoesAdminEstoqueAdm,
+  acoesAdminPendenciasAdm,
   acoesAdminAcoesSociais,
   acoesAdminCarteirinha,
   acoesAdminFuncoesEspeciais,

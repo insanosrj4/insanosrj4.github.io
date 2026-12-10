@@ -39,6 +39,9 @@ const ACOES_PROTEGIDAS = [
   'estoqueDoacoesMovimentar', 'estoqueDoacoesAnular',
   'membroMovimentar', 'movimentos', 'membroConfirmarGrau',
   'estoqueAdm', 'estoqueAdmMovimentar', 'estoqueAdmAnular', 'estoqueAdmTipo', 'estoqueAdmExcluir',
+  // As Pendencias do ADM (10/12/2026): so do Regional, como o estoque.
+  'pendenciaAdmSalvar', 'pendenciaAdmSituacao', 'pendenciaAdmEntregar', 'pendenciaAdmChegou', 'pendenciaAdmExcluir',
+  'pendenciaAdmReceber', 'pendenciaAdmKitSalvar', 'pendenciaAdmSugestaoCriar', 'pendenciaAdmSugestaoIgnorar',
   'acoesSociais', 'acaoSocialIdeiaSalvar', 'acaoSocialIdeiaRemover', 'acaoSocialAgendaSalvar',
   'acaoSocialAgendaRemover', 'acaoSocialTextoSalvar', 'acaoSocialTextoRemover', 'acoesSociaisImportar',
   'fichaMembro', 'fichaMembroSalvar', 'fichasVarias', 'aniversarios',

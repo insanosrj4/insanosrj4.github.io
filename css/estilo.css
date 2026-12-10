@@ -2620,6 +2620,87 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .estoque-adm-perguntar { border-left: 3px solid var(--status-justificada); }
 .estoque-adm-perguntar-item { padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .estoque-adm-perguntar-item .estoque-adm-item { margin-bottom: 8px; }
+/* O que as Pendencias ja prometeram do material, embaixo do nome. */
+.estoque-adm-reserva { display: block; margin-top: 2px; color: var(--status-justificada); font-size: 11.5px; font-weight: 500; }
+
+/* ---- Pendencias do ADM (10/12/2026) ----
+   Uma linha por pendencia: o icone do aviso de estoque, o nome com pra quem
+   e o prazo, e o selo da direita (tem / tem 1 de 3 / nao tem / encomendado).
+   Tocar abre os botoes embaixo. Atrasada ganha a tarja vermelha. */
+.pend-adm-form { margin-top: 0; border-left: 3px solid var(--status-confirmado); }
+.pend-adm-form.tarefa { border-left-color: #5FA0C4; }
+.pend-adm-destinos { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 5px 0 10px; }
+.pend-adm-linha {
+  appearance: none; width: 100%; margin: 0; padding: 10px 4px 10px 8px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 9px; align-items: center;
+  background: none; border: none; border-left: 3px solid transparent; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.pend-adm-linha:active { background-color: rgba(255, 255, 255, 0.04); }
+.pend-adm-linha.aberta { border-bottom-color: transparent; background-color: rgba(255, 255, 255, 0.03); }
+.pend-adm-linha.atrasada { border-left-color: var(--status-infracional); }
+.pend-adm-linha.apagada { opacity: 0.45; cursor: default; }
+.pend-adm-linha.marcada { background-color: rgba(76, 175, 110, 0.10); }
+.pend-adm-icone { font-size: 17px; line-height: 1; }
+.pend-adm-texto { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pend-adm-nome { color: var(--white-strong); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.pend-adm-meta { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.pend-adm-prazo { font-weight: 600; }
+.pend-adm-prazo.atrasada { color: var(--status-infracional); }
+.pend-adm-prazo.perto { color: var(--status-justificada); }
+.pend-adm-selo {
+  justify-self: end; max-width: 128px; padding: 3px 8px; border-radius: 10px;
+  font-size: 11px; font-weight: 600; text-align: center; line-height: 1.25;
+  color: var(--text-muted); background: rgba(255, 255, 255, 0.06);
+}
+.pend-adm-selo.tem { color: var(--status-confirmado); background: rgba(76, 175, 110, 0.14); }
+.pend-adm-selo.parte { color: var(--status-justificada); background: rgba(224, 178, 77, 0.14); }
+.pend-adm-selo.nao { color: var(--status-infracional); background: rgba(217, 87, 60, 0.14); }
+.pend-adm-selo.encomendado { color: #5FA0C4; background: rgba(95, 160, 196, 0.14); }
+.pend-adm-detalhe {
+  padding: 4px 6px 12px 11px; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background-color: rgba(255, 255, 255, 0.03); color: var(--text); font-size: 13px; line-height: 1.6;
+}
+.pend-adm-quando { color: var(--text-muted); font-size: 12px; }
+.pend-adm-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pend-adm-botao { flex: 1 1 auto; min-width: 0; padding: 8px 10px; font-size: 13px; }
+.pend-adm-chegou { margin-top: 8px; }
+.pend-adm-selecao { margin: 4px 0 10px; padding: 10px; border: 1px dashed var(--line-strong); border-radius: 8px; }
+.pend-adm-lote { margin: 6px 0 0; padding-left: 18px; }
+.pend-adm-compras { border-left: 3px solid #5FA0C4; }
+.pend-adm-compra { padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.pend-adm-linha.resolvida .pend-adm-nome { color: var(--text); font-weight: 500; }
+/* Etapa 2: devolucao, sugestoes e kits. */
+.pend-adm-selo.receber { color: #B57EDC; background: rgba(181, 126, 220, 0.14); }
+.pend-adm-a-receber { border-left: 3px solid #B57EDC; }
+.pend-adm-sugestoes { border-left: 3px solid var(--status-justificada); }
+.pend-adm-fixo { margin: 5px 0 12px; color: var(--white-strong); font-size: 14px; }
+.pend-adm-fixo small { color: var(--text-muted); }
+.pend-adm-receber { margin-top: 8px; }
+.pend-adm-receber-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.pend-adm-receber-item > span:first-child { min-width: 0; overflow-wrap: anywhere; color: var(--white-strong); font-weight: 600; }
+.pend-adm-sim-nao { display: flex; gap: 6px; }
+.pend-adm-sim-nao .chip-option { padding: 5px 10px; font-size: 12px; }
+.pend-adm-rascunho-item {
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.pend-adm-rascunho-item.desmarcado .pend-adm-rascunho-campos { opacity: 0.5; }
+.pend-adm-rascunho-campos { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pend-adm-rascunho-campos select, .pend-adm-rascunho-campos input { flex: 1 1 160px; min-width: 0; }
+.pend-adm-rascunho-campos .pend-adm-qtd { flex: 0 0 64px; text-align: center; }
+.pend-adm-rascunho-campos .chip-option { padding: 5px 10px; font-size: 12px; }
+.pend-adm-marca {
+  appearance: none; flex-shrink: 0; margin-top: 4px; padding: 2px; background: none; border: none;
+  font-size: 18px; line-height: 1; cursor: pointer;
+}
+.pend-adm-achado { flex-basis: 100%; color: var(--status-justificada); font-size: 11.5px; }
+.pend-adm-achado.sim { color: var(--status-confirmado); }
+.pend-adm-kit-resumo { padding: 6px 2px 8px; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.pend-adm-kit-editor { padding: 4px 0 12px; }
 /* O Relatorio em duas colunas: entradas (verde) e saidas (vermelha), lado
    a lado ate no celular - por isso as linhas sao finas e o nome quebra. */
 .estoque-adm-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: start; }

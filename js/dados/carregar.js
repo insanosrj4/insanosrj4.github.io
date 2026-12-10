@@ -479,6 +479,21 @@ export async function carregarPretendentes() {
 // Estoque de materiais administrativos, exclusivo do Regional. Entradas e
 // saidas podem ser registradas por outro organizador, por isso recarrega ao
 // entrar na secao.
+//
+// As Pendencias do ADM (10/12/2026) vem na mesma resposta: a tela delas usa
+// o saldo, e o Estoque mostra o que esta reservado. `pendencias` fica null
+// quando o Code.gs publicado ainda e de antes delas - a tela avisa.
+export function guardarEstoqueAdm(r) {
+  state.estoqueAdmDados = {
+    itens: r.itens || [],
+    movimentos: r.movimentos || [],
+    pendencias: Array.isArray(r.pendencias) ? r.pendencias : null,
+    // Etapa 2: os kits gravados (sem gravar vale o padrao) e as sugestoes abertas.
+    kits: r.kits && typeof r.kits === 'object' ? r.kits : {},
+    sugestoes: Array.isArray(r.sugestoes) ? r.sugestoes : [],
+  };
+}
+
 export async function carregarEstoqueAdm() {
   state.estoqueAdmCarregando = true;
   state.estoqueAdmErro = null;
@@ -486,7 +501,7 @@ export async function carregarEstoqueAdm() {
   try {
     const r = await api('estoqueAdm');
     if (state.adminEscopo !== 'regional') return;
-    state.estoqueAdmDados = { itens: r.itens || [], movimentos: r.movimentos || [] };
+    guardarEstoqueAdm(r);
     state.estoqueAdmForm = null;
     state.estoqueAdmMsg = null;
   } catch (e) {

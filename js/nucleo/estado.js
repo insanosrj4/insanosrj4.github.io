@@ -341,6 +341,32 @@ export let state = {
   estoqueAdmAnuladosAbertos: null,
   estoqueAdmExcluirId: null,
 
+  // 📌 Pendencias do ADM (telas/admin-pendencias-adm.js, 10/12/2026). Os
+  // dados vem em estoqueAdmDados.pendencias. Aqui so o que a tela abre:
+  // o formulario (nova/editar), a pendencia aberta, a confirmacao em curso
+  // ({ tipo: 'entregar' | 'fora' | 'excluir' | 'reabrir' | 'lote' |
+  // 'encomendar-tudo', ... }), o "Chegou" ({ id, quantidade, op }), a lista
+  // de compras aberta, a selecao do lote (ids, ou null fora dela) e o
+  // integrante aberto na aba Por integrante.
+  pendAdmForm: null,
+  pendAdmMsg: null,
+  pendAdmSalvando: false,
+  pendAdmAberta: null,
+  pendAdmConfirmar: null,
+  pendAdmChegou: null,
+  pendAdmCompras: false,
+  pendAdmSelecao: null,
+  pendAdmGrupoAberto: null,
+  // Etapa 2: o "Recebido" das devolucoes ({ ids, volta: { id: true|false },
+  // op, grupo? }), a sugestao aberta e o rascunho dela (os itens do kit,
+  // marcados e com o material escolhido), e o kit aberto na aba Kits com o
+  // rascunho em edicao.
+  pendAdmReceber: null,
+  pendAdmSugAberta: null,
+  pendAdmSugRascunho: null,
+  pendAdmKitAberto: null,
+  pendAdmKitRascunho: null,
+
   // 📜 Registros (telas/registro.js): a lista lida da planilha, os filtros
   // (so erros, divisao) e se ha mais antigos pra buscar.
   registroLinhas: null,

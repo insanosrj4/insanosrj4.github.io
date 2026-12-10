@@ -11,7 +11,8 @@
 
 import { eventosProximos, semResposta } from '../dominio/pendencias.js';
 import { alertasHonrarias, textoPrazoHonraria } from '../dominio/honrarias.js';
-import { carregarAniversarios, carregarPainelSocial, carregarTextosChamada, loadPresencasProximas } from '../dados/carregar.js';
+import { carregarAniversarios, carregarEstoqueAdm, carregarPainelSocial, carregarTextosChamada, loadPresencasProximas } from '../dados/carregar.js';
+import { resumoPendencias, textoResumoPendencias } from '../dominio/pendencias-adm.js';
 import { aniversariosProximos } from '../dominio/carteirinha.js';
 import { juntarComCaderno, obrigatoriasParaAvisar, textoPrazoObrigatoria } from '../dominio/painel-social.js';
 import { escopoPorChave, temDoacoesECaixinha } from '../nucleo/config.js';
@@ -59,6 +60,14 @@ const SECOES = [
     visivel: () => temDoacoesECaixinha(state.adminEscopo) },
   { area: 'adm', aba: 'estoque-adm-movimentar', nome: 'Estoque ADM', desc: 'Materiais, entradas, saídas e histórico', icone: '📦', cor: '#C47A3D',
     visivel: () => state.adminEscopo === 'regional' },
+  // As Pendencias do ADM (10/12/2026): so no Regional. Com as pendencias ja
+  // lidas, a explicacao vira o resumo ("3 abertas · 1 pra entregar").
+  { area: 'adm', aba: 'pendencias-adm', nome: 'Pendências', desc: 'O que entregar, encomendar e as tarefas do ADM', icone: '📌', cor: '#D9573C',
+    visivel: () => state.adminEscopo === 'regional',
+    descAoVivo: () => {
+      const d = state.estoqueAdmDados;
+      return d && Array.isArray(d.pendencias) ? textoResumoPendencias(resumoPendencias(d.pendencias, d.itens)) : '';
+    } },
   // Nas 7: cada divisao ve o proprio livro, e o Regional o quadro de todas.
   // As fichas de admissao (14/11/2026): nas 7, cada uma com o link dela.
   { area: 'adm', aba: 'pretendentes', nome: 'Pretendentes', desc: 'Fichas de admissão de quem quer entrar no clube', icone: '📝', cor: '#D4A24C' },
@@ -75,7 +84,7 @@ const AREAS = [
   { chave: 'social', nome: 'Social', desc: 'Doações, estoque e ações sociais', icone: '🤝', cor: '#4CAF6E' },
 ];
 const ORDEM_POR_AREA = {
-  adm: ['caixinha', 'estoque-adm-movimentar', 'movimentos', 'membros', 'pretendentes'],
+  adm: ['caixinha', 'estoque-adm-movimentar', 'pendencias-adm', 'movimentos', 'membros', 'pretendentes'],
   operacional: ['abrir-relatorios-organizador', 'abrir-relatorio-individual', 'insights', 'funcoes-especiais', 'eventos'],
   social: ['painel-social', 'doacoes', 'acoes-sociais'],
 };
@@ -118,7 +127,8 @@ function cardArea(area) {
 }
 
 function cardSecao(secao) {
-  const s = state.adminEscopo === 'regional' && secao.noRegional ? { ...secao, ...secao.noRegional } : secao;
+  const s = state.adminEscopo === 'regional' && secao.noRegional ? { ...secao, ...secao.noRegional } : { ...secao };
+  if (s.descAoVivo) s.desc = s.descAoVivo() || s.desc;
   const gatilho = s.acao ? `data-action="${s.acao}"` : `data-action="abrir-secao-organizador" data-tab="${s.aba}"`;
   // Com arte: o card e a arte inteira (sem corte). O emoji da secao fica de
   // fora - a arte ja tem o proprio icone. A chave e a da secao original:
@@ -425,7 +435,12 @@ export const acoes = {
   },
   'abrir-area-organizador': async (id, target, action, e) => {
     state.organizadorArea = target.dataset.value;
-    return render();
+    render();
+    // O card das Pendencias mostra o resumo: no Regional, a area ADM busca
+    // o Estoque ADM (que traz as pendencias) se ainda nao buscou.
+    if (state.organizadorArea === 'adm' && state.adminEscopo === 'regional' && !state.estoqueAdmDados && !state.estoqueAdmCarregando) {
+      await carregarEstoqueAdm();
+    }
   },
   'voltar-areas-organizador': async (id, target, action, e) => {
     state.organizadorArea = null;

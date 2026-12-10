@@ -3,6 +3,8 @@
 // subtrai, e anulamento preserva o historico.
 
 import { anotarErroPego, api } from '../nucleo/api.js';
+import { guardarEstoqueAdm } from '../dados/carregar.js';
+import { reservasPorMaterial, textoReserva } from '../dominio/pendencias-adm.js';
 import { escoposEmOrdemDeExibicao } from '../nucleo/config.js';
 import { state } from '../nucleo/estado.js';
 import { render } from '../nucleo/render.js';
@@ -228,13 +230,18 @@ function renderMovimentar() {
   `;
 }
 
+// O que as Pendencias ja prometeram de cada material (10/12/2026).
+function reservas() { return reservasPorMaterial(dados().pendencias, dados().itens); }
+
 // Uma linha da lista: nome e saldo. Tocar abre a troca de tipo embaixo.
-function linhaMaterial(x) {
+// Embaixo do nome, quanto ja esta reservado em pendencias.
+function linhaMaterial(x, res) {
   const zerado = !Number(x.quantidade);
   const aberto = state.estoqueAdmTipoAberto === x.id;
+  const reserva = textoReserva(res[x.id]);
   return `
     <button class="estoque-adm-linha${zerado ? ' zerado' : ''}${aberto ? ' aberta' : ''}" data-action="estoque-adm-item-abrir" data-id="${escapeHtml(x.id)}" aria-expanded="${aberto}">
-      <span>${escapeHtml(x.nome)}</span><b>${zerado ? 'zerado' : `${x.quantidade} un`}</b>
+      <span>${escapeHtml(x.nome)}${reserva ? `<small class="estoque-adm-reserva">📌 ${escapeHtml(reserva)}</small>` : ''}</span><b>${zerado ? 'zerado' : `${x.quantidade} un`}</b>
     </button>
     ${aberto ? `
       <div class="estoque-adm-trocar">
@@ -247,7 +254,7 @@ function linhaMaterial(x) {
 // Cada tipo e uma aba que abre e fecha (17/11/2026): fechado mostra so o
 // nome, quantos materiais e o total; tocar abre a lista. Um aberto por vez,
 // pra tela nao virar um rolo comprido.
-function grupoMateriais(tipo, itens) {
+function grupoMateriais(tipo, itens, res) {
   const total = itens.reduce((s, x) => s + (Number(x.quantidade) || 0), 0);
   const aberto = state.estoqueAdmGrupoAberto === tipo.chave;
   return `
@@ -256,7 +263,7 @@ function grupoMateriais(tipo, itens) {
         <span>${tipo.emoji} ${escapeHtml(tipo.nome)}</span>
         <span>${itens.length} ${itens.length === 1 ? 'material' : 'materiais'} · ${total} un <i>${aberto ? '▾' : '▸'}</i></span>
       </button>
-      ${aberto ? itens.map(linhaMaterial).join('') : ''}
+      ${aberto ? itens.map(x => linhaMaterial(x, res)).join('') : ''}
     </div>
   `;
 }
@@ -282,6 +289,7 @@ function renderEstoqueAtual() {
   const itens = dados().itens;
   const resumo = resumoEstoqueAdm(itens);
   const { grupos, semTipo } = gruposEstoqueAdm(itens);
+  const res = reservas();
   return `
     ${aviso()}
     <div class="${semTipo.length ? 'pc-colunas' : ''}"><div>
@@ -296,7 +304,7 @@ function renderEstoqueAtual() {
         { acao: 'estoque-adm-atual-pdf', rotulo: '📄 PDF' },
         { acao: 'estoque-adm-atual-imagem', rotulo: '🖼️ Imagem' },
       ], 'margin-top:10px;') : ''}
-      ${itens.length ? grupos.map(g => grupoMateriais(g.tipo, g.itens)).join('') : '<div class="empty">Nenhum material cadastrado ainda.</div>'}
+      ${itens.length ? grupos.map(g => grupoMateriais(g.tipo, g.itens, res)).join('') : '<div class="empty">Nenhum material cadastrado ainda.</div>'}
     </div>
     </div></div>
   `;
@@ -438,7 +446,7 @@ async function salvarTipo(id, tipo) {
   state.estoqueAdmSalvando = true; state.estoqueAdmMsg = null; render();
   try {
     const r = await api('estoqueAdmTipo', { id, tipo });
-    state.estoqueAdmDados = { itens:r.itens || [], movimentos:r.movimentos || [] };
+    guardarEstoqueAdm(r);
     state.estoqueAdmTipoAberto = null;
     state.estoqueAdmTipoCriar = null;
   } catch (e) { anotarErroPego(e); state.estoqueAdmMsg = { ok:false, texto:e.message }; }
@@ -481,7 +489,7 @@ export const acoes = {
         quantidade, data, destinoTipo:f.tipo === 'saida' ? f.destinoTipo : '',
         destinoId:f.tipo === 'saida' ? f.destinoId : '', observacao:String(f.observacao || '').trim(),
       });
-      state.estoqueAdmDados = { itens:r.itens || [], movimentos:r.movimentos || [] };
+      guardarEstoqueAdm(r);
       state.estoqueAdmForm = null;
       state.estoqueAdmMsg = { ok:true, texto:`${f.tipo === 'entrada' ? 'Entrada' : 'Saída'} registrada com sucesso.` };
     } catch (e) { anotarErroPego(e); state.estoqueAdmMsg = { ok:false, texto:e.message }; }
@@ -559,7 +567,7 @@ export const acoes = {
     state.estoqueAdmSalvando = true; state.estoqueAdmMsg = null; render();
     try {
       const r = await api('estoqueAdmExcluir', { id });
-      state.estoqueAdmDados = { itens:r.itens || [], movimentos:r.movimentos || [] };
+      guardarEstoqueAdm(r);
       state.estoqueAdmMsg = { ok:true, texto:'Lançamento anulado excluído.' };
       state.estoqueAdmExcluirId = null;
       state.estoqueAdmMovAberto = null;
@@ -573,7 +581,7 @@ export const acoes = {
     state.estoqueAdmSalvando = true; state.estoqueAdmMsg = null; render();
     try {
       const r = await api('estoqueAdmAnular', { id });
-      state.estoqueAdmDados = { itens:r.itens || [], movimentos:r.movimentos || [] };
+      guardarEstoqueAdm(r);
       state.estoqueAdmMsg = { ok:true, texto:'Lançamento anulado e estoque recalculado.' };
       state.estoqueAdmAnularId = null;
       state.estoqueAdmMovAberto = null;

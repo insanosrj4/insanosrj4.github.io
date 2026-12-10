@@ -32,6 +32,7 @@ const { quantidadeEstoqueAdm, resumoEstoqueAdm, textoResumoEstoqueAdm, filtrarMo
   palpiteTipoMaterialAdm, tipoDoMaterialAdm, gruposEstoqueAdm, estoqueAtualAdm, textoEstoqueAtualAdm,
   tiposMaterialAdm, textoTipoNovoAdm, painelEstoqueAdm } = await import(url('dominio/estoque-adm.js'));
 const { alertasHonrarias, dataDaHonraria, textoPrazoHonraria } = await import(url('dominio/honrarias.js'));
+const PA = await import(url('dominio/pendencias-adm.js'));
 
 let falhas = 0;
 function confere(nome, obtido, esperado) {
@@ -45,6 +46,104 @@ function confere(nome, obtido, esperado) {
 }
 const nomes = (l) => l.map(m => m.nome);
 
+log('=== Pendências ADM: aviso de estoque, reserva, ordem e compras ===');
+{
+  const HOJE = '2026-12-10';
+  const itens = [{ id:'col', nome:'Colete', quantidade:1 }, { id:'pat', nome:'Patch IX', quantidade:5 }, { id:'cam', nome:'Camisa Oficial G', quantidade:0 }];
+  const ent = (id, extra) => ({ id, tipo:'entrega', situacao:'aberta', materialId:'', material:'', quantidade:1, entregue:0,
+    destinoTipo:'membro', destinoId:'m1', destinoNome:'Costa', prazo:'', criadaEm:'2026-12-0' + id.slice(-1) + ' 10:00:00', ...extra });
+  const pend = [
+    ent('p1', { materialId:'col', material:'Colete' }),                                      // a mais antiga pega o colete
+    ent('p2', { materialId:'col', material:'Colete', destinoId:'m2', destinoNome:'Amorim' }), // a segunda fica sem
+    ent('p3', { materialId:'pat', material:'Patch IX', quantidade:7, entregue:1 }),            // falta 6, tem 5
+    ent('p4', { material:'camisa oficial g', quantidade:2, situacao:'encomendado' }), // digitada: liga pelo nome
+    ent('p5', { material:'Bandeira nova' }),                              // nao existe no estoque
+    { id:'t1', tipo:'tarefa', situacao:'aberta', material:'Cobrar patch', quantidade:0, entregue:0, destinoTipo:'', destinoId:'', destinoNome:'', prazo:'2026-12-08', criadaEm:'2026-12-01 09:00:00' },
+    ent('p6', { materialId:'col', material:'Colete', situacao:'resolvida', resolvidaEm:'2026-12-09' }),
+  ];
+  const cob = PA.coberturaPendencias(pend, itens);
+  confere('ordem de chegada: o colete vai pra mais antiga',
+    [cob.p1.estado, cob.p1.cobre, cob.p2.estado, cob.p2.cobre], ['tem', 1, 'nao', 0]);
+  confere('parte: falta 6, cobre 5', [cob.p3.falta, cob.p3.cobre, cob.p3.estado], [6, 5, 'parte']);
+  confere('digitada liga no material pelo nome (sem maiúscula)', [cob.p4.material && cob.p4.material.id, cob.p4.estado], ['cam', 'nao']);
+  confere('o que não existe no estoque', cob.p5.estado, 'sem-material');
+  confere('tarefa e resolvida ficam fora do aviso', [cob.t1, cob.p6], [undefined, undefined]);
+
+  const res = PA.reservasPorMaterial(pend, itens);
+  confere('reserva por material', [res.col, res.pat], [{ reservado:1, pedido:2 }, { reservado:5, pedido:6 }]);
+  confere('texto da reserva', [PA.textoReserva(res.col), PA.textoReserva(res.pat), PA.textoReserva(res.cam), PA.textoReserva(undefined)],
+    ['1 reservado · falta 1', '5 reservados · falta 1', 'faltam 2', '']);
+
+  confere('prazo: atrasada, perto, longe e sem prazo',
+    ['2026-12-08', '2026-12-13', '2026-12-14', ''].map(prazo => PA.situacaoDoPrazo({ situacao:'aberta', prazo }, HOJE).estado),
+    ['atrasada', 'perto', '', '']);
+  confere('texto do prazo', ['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-25'].map(prazo => PA.textoPrazo({ situacao:'aberta', prazo }, HOJE)),
+    ['atrasada 2 dias', 'atrasada 1 dia', 'vence hoje', 'vence amanhã', 'até 25/12']);
+  confere('resolvida não tem prazo', PA.situacaoDoPrazo({ situacao:'resolvida', prazo:'2026-12-01' }, HOJE).estado, '');
+
+  confere('ordem das abertas: atrasada, pronta, tarefa, parte, sem estoque, encomendada',
+    PA.ordenarAbertas(pend, cob, HOJE).map(p => p.id), ['t1', 'p1', 'p3', 'p2', 'p5', 'p4']);
+  confere('resolvidas fora das abertas, e na lista delas', PA.resolvidasEmOrdem(pend).map(p => p.id), ['p6']);
+  confere('resumo', PA.resumoPendencias(pend, itens, HOJE), { abertas:6, prontas:2, aReceber:0, atrasadas:1 });
+  confere('resumo escrito', PA.textoResumoPendencias({ abertas:6, prontas:2, atrasadas:1 }), '6 abertas · 2 pra entregar · 1 atrasada');
+  confere('nada pendente', PA.textoResumoPendencias({ abertas:0, prontas:0, atrasadas:0 }), 'Nada pendente');
+
+  const compras = PA.listaDeCompras(pend, itens);
+  confere('o que encomendar: soma o que falta, sem as encomendadas',
+    compras.map(x => [x.nome, x.quantidade, x.ids]), [['Bandeira nova', 1, ['p5']], ['Colete', 1, ['p2']], ['Patch IX', 1, ['p3']]]);
+  confere('texto das compras', PA.textoListaDeCompras(compras, HOJE).split('\n'),
+    ['🛒 *O QUE ENCOMENDAR* 🛒', '*REGIONAL* · 10/12/2026', '', '• Bandeira nova: 1 un', '• Colete: 1 un', '• Patch IX: 1 un', '', '_3 materiais · 3 unidades_', '', '💀 I.S.S.I']);
+
+  const grupos = PA.pendenciasPorDestino(pend, itens);
+  confere('por integrante: em ordem, sem a tarefa sem destino e sem a resolvida',
+    grupos.map(g => [g.nome, g.pendencias.map(p => p.id), g.prontas]), [['Amorim', ['p2'], 0], ['Costa', ['p1', 'p3', 'p4', 'p5'], 2]]);
+  confere('entregar tudo o que tem: só o coberto', PA.entregasPossiveis(['p1', 'p2', 'p3', 'p5'], cob), [{ id:'p1', quantidade:1 }, { id:'p3', quantidade:5 }]);
+  confere('nome com quantidade', [PA.nomeDaPendencia(pend[2]), PA.nomeDaPendencia(pend[0]), PA.nomeDaPendencia(pend[5])], ['Patch IX ×7', 'Colete', 'Cobrar patch']);
+}
+
+log('');
+log('=== Pendências ADM, etapa 2: kits, sugestões e devolução ===');
+{
+  confere('sem kit gravado vale o padrão; gravado vazio é vazio',
+    [PA.kitDe({}, 'entrada').map(x => x.material), PA.kitDe({ entrada: [] }, 'entrada'), PA.kitDe({}, 'grau-IX')], [['Camisa oficial'], [], []]);
+  confere('os 12 kits, na ordem', PA.chavesDosKits(), ['entrada', 'saida', 'grau-I', 'grau-II', 'grau-III', 'grau-IV', 'grau-V', 'grau-VI', 'grau-VII', 'grau-VIII', 'grau-IX', 'grau-X']);
+  const kits = { 'grau-X': [{ material:'Patch X', materialId:'', quantidade:1 }] };
+  confere('quem entrou leva o kit de entrada e o do grau dele',
+    PA.itensDaSugestao({ motivo:'entrada', grau:'X' }, kits).map(x => x.material), ['Camisa oficial', 'Patch X']);
+  confere('quem subiu, o do grau novo; quem saiu, o de saída',
+    [PA.itensDaSugestao({ motivo:'grau', grau:'X' }, kits).map(x => x.material), PA.itensDaSugestao({ motivo:'saida' }, kits).map(x => x.material)],
+    [['Patch X'], ['Colete', 'Camisa oficial']]);
+
+  const itens = [{ id:'c1', nome:'1º Colete Costa', tipo:'coletes', quantidade:0 }, { id:'cg', nome:'Camisa oficial', quantidade:2 }];
+  const movs = [
+    { id:'a', tipo:'saida', materialId:'c1', material:'1º Colete Costa', destinoTipo:'membro', destinoId:'m1', data:'2026-03-12', anulado:false },
+    { id:'b', tipo:'saida', materialId:'c1', material:'1º Colete Costa', destinoTipo:'membro', destinoId:'m2', data:'2026-03-13', anulado:true },
+  ];
+  const saidaCosta = PA.rascunhoDaSugestao({ motivo:'saida', membroId:'m1' }, {}, movs, itens);
+  confere('saiu e tem colete no histórico: o colete dele vem marcado e escolhido',
+    saidaCosta.map(x => [x.marcado, x.materialId, x.seTiver, x.achado && x.achado.data]),
+    [[true, 'c1', true, '2026-03-12'], [true, 'cg', false, null]]);
+  const saidaOutro = PA.rascunhoDaSugestao({ motivo:'saida', membroId:'m2' }, {}, movs, itens);
+  confere('saída anulada não conta: o colete vem desmarcado, com o nome do kit',
+    saidaOutro[0], { marcado:false, materialId:'outro', materialNome:'Colete', quantidade:'1', seTiver:true, achado:null });
+  confere('entrada: tudo marcado, material pelo nome', PA.rascunhoDaSugestao({ motivo:'entrada', grau:'' }, {}, [], itens).map(x => [x.marcado, x.materialId]),
+    [[true, 'cg']]);
+  confere('texto da sugestão', ['entrada', 'grau', 'saida'].map(motivo => PA.textoSugestao({ motivo, grau:'IX' })),
+    ['entrou no clube', 'subiu pro grau IX', 'saiu do clube: devolução']);
+
+  const pend = [
+    { id:'d1', tipo:'devolucao', situacao:'aberta', material:'Colete', quantidade:1, destinoTipo:'membro', destinoId:'m1', destinoNome:'Costa', prazo:'', criadaEm:'2026-12-01 10:00:00' },
+    { id:'e1', tipo:'entrega', situacao:'aberta', materialId:'cg', material:'Camisa oficial', quantidade:1, entregue:0, destinoTipo:'membro', destinoId:'m1', destinoNome:'Costa', prazo:'', criadaEm:'2026-12-02 10:00:00' },
+  ];
+  confere('devolução fica fora das abertas e do aviso de estoque',
+    [PA.ordenarAbertas(pend, PA.coberturaPendencias(pend, itens)).map(p => p.id), Object.keys(PA.coberturaPendencias(pend, itens))], [['e1'], ['e1']]);
+  confere('...e vai pro "A receber"', PA.devolucoesAbertas(pend).map(p => p.id), ['d1']);
+  confere('resumo conta a receber', PA.textoResumoPendencias(PA.resumoPendencias(pend, itens)), '2 abertas · 1 pra entregar · 1 a receber');
+  confere('por integrante conta a receber', PA.pendenciasPorDestino(pend, itens).map(g => [g.nome, g.prontas, g.aReceber]), [['Costa', 1, 1]]);
+  confere('devolução fora da lista de compras', PA.listaDeCompras(pend, []).map(x => x.nome), ['Camisa oficial']);
+}
+
+log('');
 log('=== estoque ADM: quantidade, resumo e filtros ===');
 confere('quantidade aceita apenas inteiro positivo',
   ['12', '0', '-2', '2,5', '100001'].map(quantidadeEstoqueAdm), [12, 0, 2, 25, 0]);

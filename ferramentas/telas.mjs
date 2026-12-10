@@ -1074,6 +1074,142 @@ add('estoque ADM / confirmar anulação',   { ...eadm, adminTab:'estoque-adm-rel
 add('estoque ADM / carregando',           { ...eadm, adminTab:'estoque-adm-movimentar', estoqueAdmCarregando:true }, T.renderAdmin);
 add('estoque ADM / erro',                 { ...eadm, adminTab:'estoque-adm-movimentar', estoqueAdmErro:'Falha de conexão' }, T.renderAdmin);
 
+// As Pendencias do ADM (10/12/2026): vem junto com o Estoque ADM.
+const hojePend = diaReg(0);
+const pendenciasAdm = [
+  { id:'pa1', tipo:'entrega', situacao:'aberta', materialId:'mat1', material:'Cones', quantidade:2, entregue:0, destinoTipo:'membro', destinoId:'m1', destinoNome:'Costa',
+    prazo:diaReg(-2), observacao:'Pro evento', criadaEm:'2026-10-01 10:00:00', encomendadoEm:'', resolvidaEm:'', como:'' },
+  { id:'pa2', tipo:'entrega', situacao:'aberta', materialId:'mat5', material:'Patch Grau V', quantidade:6, entregue:1, destinoTipo:'divisao', destinoId:'barra', destinoNome:'Barra - RJ4',
+    prazo:diaReg(2), observacao:'', criadaEm:'2026-10-02 10:00:00', encomendadoEm:'', resolvidaEm:'', como:'' },
+  { id:'pa3', tipo:'entrega', situacao:'encomendado', materialId:'', material:'Bandeira nova', quantidade:1, entregue:0, destinoTipo:'membro', destinoId:'m2', destinoNome:'Amorim',
+    prazo:'', observacao:'', criadaEm:'2026-10-03 10:00:00', encomendadoEm:hojePend, resolvidaEm:'', como:'' },
+  { id:'pa4', tipo:'entrega', situacao:'aberta', materialId:'mat2', material:'Rádios', quantidade:1, entregue:0, destinoTipo:'membro', destinoId:'m1', destinoNome:'Costa',
+    prazo:'', observacao:'', criadaEm:'2026-10-04 10:00:00', encomendadoEm:'', resolvidaEm:'', como:'' },
+  { id:'pa5', tipo:'tarefa', situacao:'aberta', materialId:'', material:'Cobrar o patch do evento', quantidade:0, entregue:0, destinoTipo:'', destinoId:'', destinoNome:'',
+    prazo:'', observacao:'', criadaEm:'2026-10-05 10:00:00', encomendadoEm:'', resolvidaEm:'', como:'' },
+  { id:'pa6', tipo:'entrega', situacao:'resolvida', materialId:'mat3', material:'1º Colete Amorim', quantidade:1, entregue:1, destinoTipo:'membro', destinoId:'m2', destinoNome:'Amorim',
+    prazo:'', observacao:'', criadaEm:'2026-09-01 10:00:00', encomendadoEm:'', resolvidaEm:diaReg(-1), como:'estoque' },
+];
+const padm = { ...eadm, estoqueAdmDados:{ ...estoqueAdmDados, pendencias:pendenciasAdm } };
+const htmlDaTela = () => [...elementos.values()].map(el => el.innerHTML || '').join('');
+add('pendências ADM / abertas', { ...padm, adminTab:'pendencias-adm' }, (app) => {
+  T.renderAdmin(app);
+  const h = htmlDaTela();
+  for (const t of ['tem no estoque', 'tem 4 de 5', 'encomendado', 'não tem', 'atrasada 2 dias', 'Cobrar o patch do evento']) if (!h.includes(t)) throw new Error('faltou: ' + t);
+  if (h.includes('1º Colete Amorim')) throw new Error('a resolvida apareceu nas abertas');
+});
+add('pendências ADM / entrega aberta', { ...padm, adminTab:'pendencias-adm', pendAdmAberta:'pa2' }, (app) => {
+  T.renderAdmin(app);
+  const h = htmlDaTela();
+  for (const t of ['Entregar 4 agora (fica 1)', 'Encomendado', 'Chegou', 'Entregue fora do estoque', 'Já entregue: 1 de 6']) if (!h.includes(t)) throw new Error('faltou: ' + t);
+});
+add('pendências ADM / encomendada aberta', { ...padm, adminTab:'pendencias-adm', pendAdmAberta:'pa3' }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('Não foi encomendado')) throw new Error('faltou o voltar pra falta');
+});
+add('pendências ADM / tarefa aberta', { ...padm, adminTab:'pendencias-adm', pendAdmAberta:'pa5' }, T.renderAdmin);
+add('pendências ADM / confirmar entrega', { ...padm, adminTab:'pendencias-adm', pendAdmAberta:'pa1', pendAdmConfirmar:{ tipo:'entregar', id:'pa1', quantidade:2, op:'x' } }, T.renderAdmin);
+add('pendências ADM / confirmar fora', { ...padm, adminTab:'pendencias-adm', pendAdmAberta:'pa1', pendAdmConfirmar:{ tipo:'fora', id:'pa1' } }, T.renderAdmin);
+add('pendências ADM / confirmar excluir', { ...padm, adminTab:'pendencias-adm', pendAdmAberta:'pa5', pendAdmConfirmar:{ tipo:'excluir', id:'pa5' } }, T.renderAdmin);
+add('pendências ADM / chegou', { ...padm, adminTab:'pendencias-adm', pendAdmAberta:'pa3', pendAdmChegou:{ id:'pa3', quantidade:'1', op:'x' } }, T.renderAdmin);
+add('pendências ADM / nova entrega', { ...padm, adminTab:'pendencias-adm', pendAdmForm:{ id:'', tipo:'entrega', materialId:'', materialNome:'', quantidade:'1',
+  destinoTipo:'membro', destinoId:'', prazo:'', observacao:'' } }, (app) => {
+  T.renderAdmin(app);
+  if (!state.pendAdmForm.materialId || !state.pendAdmForm.destinoId) throw new Error('o formulario nasceu sem material ou sem pra quem escolhido');
+});
+add('pendências ADM / nova com material digitado', { ...padm, adminTab:'pendencias-adm', pendAdmForm:{ id:'', tipo:'entrega', materialId:'outro', materialNome:'Camisa G', quantidade:'2',
+  destinoTipo:'divisao', destinoId:'oeste', prazo:'20/12/2026', observacao:'' } }, T.renderAdmin);
+add('pendências ADM / nova tarefa', { ...padm, adminTab:'pendencias-adm', pendAdmForm:{ id:'', tipo:'tarefa', materialId:'', materialNome:'Ligar pro fornecedor', quantidade:'1',
+  destinoTipo:'', destinoId:'', prazo:'', observacao:'' } }, T.renderAdmin);
+add('pendências ADM / editar', { ...padm, adminTab:'pendencias-adm', pendAdmForm:{ id:'pa2', tipo:'entrega', materialId:'mat5', materialNome:'', quantidade:'6',
+  destinoTipo:'divisao', destinoId:'barra', prazo:'', observacao:'' } }, T.renderAdmin);
+add('pendências ADM / o que encomendar', { ...padm, adminTab:'pendencias-adm', pendAdmCompras:true }, (app) => {
+  T.renderAdmin(app);
+  const h = htmlDaTela();
+  if (!h.includes('Rádios') || h.includes('Bandeira nova</b>')) throw new Error('a lista de compras saiu errada');
+});
+add('pendências ADM / marcar tudo encomendado', { ...padm, adminTab:'pendencias-adm', pendAdmCompras:true, pendAdmConfirmar:{ tipo:'encomendar-tudo' } }, T.renderAdmin);
+add('pendências ADM / selecionando', { ...padm, adminTab:'pendencias-adm', pendAdmSelecao:['pa1'] }, T.renderAdmin);
+add('pendências ADM / confirmar lote', { ...padm, adminTab:'pendencias-adm', pendAdmSelecao:['pa1', 'pa2'],
+  pendAdmConfirmar:{ tipo:'lote', itens:[{ id:'pa1', quantidade:2 }, { id:'pa2', quantidade:4 }], op:'x' } }, T.renderAdmin);
+add('pendências ADM / por integrante', { ...padm, adminTab:'pendencias-adm-integrantes' }, T.renderAdmin);
+add('pendências ADM / por integrante aberto', { ...padm, adminTab:'pendencias-adm-integrantes', pendAdmGrupoAberto:'membro:m1' }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('Entregar tudo que tem no estoque (2 un)')) throw new Error('faltou o entregar tudo');
+});
+add('pendências ADM / resolvidas', { ...padm, adminTab:'pendencias-adm-resolvidas' }, T.renderAdmin);
+add('pendências ADM / reabrindo', { ...padm, adminTab:'pendencias-adm-resolvidas', pendAdmAberta:'pa6', pendAdmConfirmar:{ tipo:'reabrir', id:'pa6' } }, T.renderAdmin);
+add('pendências ADM / vazia', { ...padm, adminTab:'pendencias-adm', estoqueAdmDados:{ itens:[], movimentos:[], pendencias:[] } }, T.renderAdmin);
+add('pendências ADM / planilha antiga', { ...padm, adminTab:'pendencias-adm', estoqueAdmDados:{ ...estoqueAdmDados, pendencias:null } }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('Nova versão')) throw new Error('faltou o aviso de publicar o Apps Script');
+});
+add('pendências ADM / carregando', { ...padm, adminTab:'pendencias-adm', estoqueAdmCarregando:true }, T.renderAdmin);
+// Etapa 2: devolucao, sugestoes e kits.
+const devolucaoAdm = { id:'pd1', tipo:'devolucao', situacao:'aberta', materialId:'mat3', material:'1º Colete Amorim', quantidade:1, entregue:0,
+  destinoTipo:'membro', destinoId:'saiu1', destinoNome:'Fulano que saiu', prazo:'', observacao:'Saiu do clube', criadaEm:'2026-10-06 10:00:00',
+  encomendadoEm:'', resolvidaEm:'', como:'' };
+const sugestoesAdm = [
+  { id:'s1', quando:'2026-12-10 09:00:00', motivo:'entrada', membroId:'m1', membro:'Costa', divisao:'Barra - RJ4', grau:'X' },
+  { id:'s2', quando:'2026-12-10 09:30:00', motivo:'saida', membroId:'saiu1', membro:'Fulano que saiu', divisao:'Oeste - RJ4', grau:'IX' },
+];
+const padm2 = { ...padm, estoqueAdmDados:{ ...padm.estoqueAdmDados, pendencias:[...pendenciasAdm, devolucaoAdm], sugestoes:sugestoesAdm,
+  kits:{ 'grau-X':[{ material:'Patch X', materialId:'', quantidade:1, seTiver:false }] } } };
+add('pendências ADM / sugestões e a receber', { ...padm2, adminTab:'pendencias-adm' }, (app) => {
+  T.renderAdmin(app);
+  const h = htmlDaTela();
+  for (const t of ['Sugestões (2)', 'entrou no clube', 'saiu do clube: devolução', 'A receber', 'a receber']) if (!h.includes(t)) throw new Error('faltou: ' + t);
+});
+add('pendências ADM / sugestão aberta', { ...padm2, adminTab:'pendencias-adm', pendAdmSugAberta:'s2',
+  pendAdmSugRascunho:[{ marcado:false, materialId:'outro', materialNome:'Colete', quantidade:'1', seTiver:true, achado:null },
+    { marcado:true, materialId:'mat6', materialNome:'', quantidade:'1', seTiver:false, achado:null }] }, (app) => {
+  T.renderAdmin(app);
+  const h = htmlDaTela();
+  if (!h.includes('Marque se ele tiver') || !h.includes('Criar 1 pendência')) throw new Error('o rascunho da devolução saiu errado');
+});
+add('pendências ADM / sugestão ignorando', { ...padm2, adminTab:'pendencias-adm', pendAdmSugAberta:'s1', pendAdmSugRascunho:[],
+  pendAdmConfirmar:{ tipo:'ignorar', id:'s1' } }, T.renderAdmin);
+add('pendências ADM / devolução aberta', { ...padm2, adminTab:'pendencias-adm', pendAdmAberta:'pd1' }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('Recebido')) throw new Error('faltou o Recebido');
+});
+add('pendências ADM / recebendo', { ...padm2, adminTab:'pendencias-adm', pendAdmAberta:'pd1', pendAdmReceber:{ ids:['pd1'], volta:{ pd1:false }, op:'x' } }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('Confirmar recebido')) throw new Error('faltou o painel do recebido');
+});
+add('pendências ADM / por integrante com devolução', { ...padm2, adminTab:'pendencias-adm-integrantes', pendAdmGrupoAberto:'membro:saiu1' }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('Receber as devoluções (1)')) throw new Error('faltou o receber do grupo');
+});
+add('pendências ADM / recebendo o grupo', { ...padm2, adminTab:'pendencias-adm-integrantes', pendAdmGrupoAberto:'membro:saiu1',
+  pendAdmReceber:{ ids:['pd1'], volta:{ pd1:true }, op:'x', grupo:'membro:saiu1' } }, T.renderAdmin);
+add('pendências ADM / editar devolução de quem saiu', { ...padm2, adminTab:'pendencias-adm', pendAdmForm:{ id:'pd1', tipo:'devolucao', materialId:'mat3',
+  materialNome:'', quantidade:'1', destinoTipo:'membro', destinoId:'saiu1', destinoFixo:'Fulano que saiu', prazo:'', observacao:'' } }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('saiu do cadastro') || state.pendAdmForm.destinoId !== 'saiu1') throw new Error('trocou quem devolve');
+});
+add('pendências ADM / nova devolução', { ...padm2, adminTab:'pendencias-adm', pendAdmForm:{ id:'', tipo:'devolucao', materialId:'', materialNome:'', quantidade:'1',
+  destinoTipo:'membro', destinoId:'', prazo:'', observacao:'' } }, T.renderAdmin);
+add('pendências ADM / kits', { ...padm2, adminTab:'pendencias-adm-kits' }, (app) => {
+  T.renderAdmin(app);
+  const h = htmlDaTela();
+  for (const t of ['Entrada no clube', 'Camisa oficial', 'Saída do clube', 'Subiu pro grau X', 'Patch X']) if (!h.includes(t)) throw new Error('faltou: ' + t);
+});
+add('pendências ADM / kit de saída aberto', { ...padm2, adminTab:'pendencias-adm-kits', pendAdmKitAberto:'saida',
+  pendAdmKitRascunho:[{ materialId:'outro', material:'Colete', quantidade:'1', seTiver:true }, { materialId:'mat6', material:'', quantidade:'1', seTiver:false }] }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('Só se ele tiver')) throw new Error('faltou o "só se ele tiver"');
+});
+add('pendências ADM / resolvidas com devolução', { ...padm2, adminTab:'pendencias-adm-resolvidas', estoqueAdmDados:{ ...padm2.estoqueAdmDados,
+  pendencias:[{ ...devolucaoAdm, situacao:'resolvida', resolvidaEm:diaReg(0), como:'guardado' }] } }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('guardada à parte')) throw new Error('faltou como a devolução foi resolvida');
+});
+add('estoque ADM / estoque com reservas', { ...padm, adminTab:'estoque-adm-estoque', estoqueAdmGrupoAberto:'patches' }, (app) => {
+  T.renderAdmin(app);
+  if (!htmlDaTela().includes('4 reservados · falta 1')) throw new Error('faltou a reserva no material');
+});
+
 const acoesSociaisDados = {
   ideias: [
     { id: 'i1', emoji: '🧥', nome: 'Doação de agasalhos', descricao: 'Roupas e cobertores no frio', precisa: 'Ponto de coleta' },
@@ -1263,6 +1399,9 @@ const LIMPO = {
   movimentosDados:null, movimentosDadosEscopo:null, movimentosErro:null, movimentosPeriodo:0, movimentosDivisaoAberta:null,
   estoqueAdmDados:null, estoqueAdmCarregando:false, estoqueAdmErro:null, estoqueAdmForm:null,
   estoqueAdmSalvando:false, estoqueAdmMsg:null, estoqueAdmAnularId:null, estoqueAdmMovAberto:null, estoqueAdmAnuladosAbertos:null, estoqueAdmExcluirId:null, estoqueAdmTipoAberto:null, estoqueAdmTipoCriar:null, estoqueAdmGrupoAberto:null,
+  pendAdmForm:null, pendAdmMsg:null, pendAdmSalvando:false, pendAdmAberta:null, pendAdmConfirmar:null, pendAdmChegou:null,
+  pendAdmCompras:false, pendAdmSelecao:null, pendAdmGrupoAberto:null,
+  pendAdmReceber:null, pendAdmSugAberta:null, pendAdmSugRascunho:null, pendAdmKitAberto:null, pendAdmKitRascunho:null,
   registroLinhas:null, registroCarregando:false, registroErro:null, registroSoErros:false, registroDivisao:'', registroTemMais:false, registroMais:false,
   acoesSociaisDados:null, acoesSociaisDadosEscopo:null, acoesSociaisCarregando:false, acoesSociaisErro:null,
   acoesSociaisSalvando:false, acoesSociaisMsg:null, acaoSocialIdeiaForm:null, acaoSocialApagarId:null,

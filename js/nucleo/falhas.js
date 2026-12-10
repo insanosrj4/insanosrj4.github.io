@@ -39,6 +39,16 @@ const O_QUE = {
   estoqueAdmAnular: 'anular o lançamento',
   estoqueAdmTipo: 'mudar o tipo do material',
   estoqueAdmExcluir: 'excluir o lançamento anulado',
+  pendenciaAdmSalvar: 'salvar a pendência',
+  pendenciaAdmSituacao: p => ({ encomendar: 'marcar como encomendado', desencomendar: 'voltar a pendência pra falta',
+    concluir: 'concluir a tarefa', entregueFora: 'marcar como entregue', reabrir: 'reabrir a pendência' })[p && p.acao] || 'mudar a pendência',
+  pendenciaAdmEntregar: 'registrar a entrega',
+  pendenciaAdmChegou: 'registrar a chegada no estoque',
+  pendenciaAdmExcluir: 'excluir a pendência',
+  pendenciaAdmReceber: 'registrar a devolução',
+  pendenciaAdmKitSalvar: 'salvar o kit',
+  pendenciaAdmSugestaoCriar: 'criar as pendências da sugestão',
+  pendenciaAdmSugestaoIgnorar: 'ignorar a sugestão',
   acaoSocialIdeiaSalvar: 'salvar a ideia',
   acaoSocialIdeiaRemover: 'apagar a ideia',
   acaoSocialAgendaSalvar: 'salvar a ação na agenda',
@@ -77,6 +87,8 @@ const ACENTOS = {
   saidas: 'saídas', situacao: 'situação', numero: 'número', acao: 'ação', acoes: 'ações',
   padrao: 'padrão', conexao: 'conexão', operacao: 'operação', analise: 'análise', proximo: 'próximo',
   usuario: 'usuário', sanguineo: 'sanguíneo', codigo: 'código',
+  pendencia: 'pendência', pendencias: 'pendências', excluida: 'excluída', concluida: 'concluída',
+  devolucao: 'devolução', sugestao: 'sugestão', maximo: 'máximo',
 };
 
 function comAcentos(texto) {

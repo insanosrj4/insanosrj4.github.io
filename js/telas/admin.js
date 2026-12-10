@@ -19,6 +19,7 @@ import { renderAdminDoacoes } from './admin-doacoes.js';
 import { renderAdminCaixinha } from './admin-caixinha.js';
 import { renderAdminMovimentos } from './admin-movimentos.js';
 import { renderAdminEstoqueAdm } from './admin-estoque-adm.js';
+import { fecharPendenciasAdm, renderAdminPendenciasAdm } from './admin-pendencias-adm.js';
 import { renderAdminAcoesSociais } from './admin-acoes-sociais.js';
 import { renderAdminPainelSocial } from './admin-painel-social.js';
 import { renderAdminPretendentes } from './admin-pretendentes.js';
@@ -125,6 +126,16 @@ export const SECOES_ORGANIZADOR = {
       { chave: 'estoque-adm-relatorio', label: 'Relatório' },
     ],
   },
+  // As Pendencias do ADM (10/12/2026), so no Regional.
+  pendenciasAdm: {
+    titulo: 'Pendências',
+    abas: [
+      { chave: 'pendencias-adm', label: 'Abertas' },
+      { chave: 'pendencias-adm-integrantes', label: 'Por integrante' },
+      { chave: 'pendencias-adm-resolvidas', label: 'Resolvidas' },
+      { chave: 'pendencias-adm-kits', label: 'Kits' },
+    ],
+  },
 };
 
 // De qual secao e uma aba. Evita guardar "em que secao estou" no state:
@@ -177,6 +188,8 @@ export function renderAdmin(app) {
     content.innerHTML = renderAdminMovimentos();
   } else if (state.adminTab.startsWith('estoque-adm') && state.adminEscopo === 'regional') {
     content.innerHTML = renderAdminEstoqueAdm();
+  } else if (state.adminTab.startsWith('pendencias-adm') && state.adminEscopo === 'regional') {
+    content.innerHTML = renderAdminPendenciasAdm();
   } else if (state.adminTab.startsWith('acoes-sociais')) {
     content.innerHTML = renderAdminAcoesSociais();
   } else if (state.adminTab.startsWith('painel-social') && state.adminEscopo === 'regional') {
@@ -241,6 +254,10 @@ export async function abrirAbaOrganizador(aba) {
   state.estoqueAdmMovAberto = null;
   state.estoqueAdmAnuladosAbertos = null;
   state.estoqueAdmExcluirId = null;
+  // As Pendencias abrem limpas so ao entrar na secao: trocar entre Abertas,
+  // Por integrante e Resolvidas mantem o formulario e a selecao.
+  if (entrandoNaSecao) fecharPendenciasAdm();
+  else { state.pendAdmConfirmar = null; state.pendAdmChegou = null; state.pendAdmAberta = null; state.pendAdmReceber = null; }
   state.pretendenteAberto = null;
   fecharCarteirinha();
   state.acaoSocialIdeiaForm = null;
@@ -273,6 +290,8 @@ export async function abrirAbaOrganizador(aba) {
   // fluxo zera movimentosDados) - por isso busca tambem quando nao ha nada.
   if (aba.startsWith('movimentos') && (entrandoNaSecao || !state.movimentosDados)) await carregarMovimentos();
   if (aba.startsWith('estoque-adm') && entrandoNaSecao) await carregarEstoqueAdm();
+  // As Pendencias vem na mesma leitura do Estoque ADM.
+  if (aba.startsWith('pendencias-adm') && entrandoNaSecao) await carregarEstoqueAdm();
   if (aba === 'pretendentes' && entrandoNaSecao) await carregarPretendentes();
   // O link Atualizar-cadastro (27/11/2026): como esta, a cada entrada na aba.
   if (aba === 'carteirinhas' && state.adminEscopo === 'regional') await carregarCadastroLink();

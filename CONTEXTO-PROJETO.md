@@ -198,6 +198,9 @@ pronto. Dá pra abrir e consertar um dado à mão, se preciso.
 | `EstoqueDoacoesMov` | o livro do estoque das doações: uma linha por entrada (avulsa ou dos eventos), saída (com o destino) ou correção automática; corrigir é anular. Nada é apagado |
 | `EstoqueADMItens` | cadastro dos materiais administrativos do Regional; uma linha por material |
 | `EstoqueADMMovimentacoes` | livro permanente de entradas, saídas e anulações do Estoque ADM; o saldo é calculado a partir dele |
+| `PendenciasADM` | as Pendências do ADM Regional: uma linha por entrega, devolução ou tarefa, com a situação, o quanto já saiu do estoque e o prazo; resolvida fica no histórico |
+| `PendenciasADMKits` | os kits das Pendências (entrada, saída e um por grau), itens em JSON; sem linha vale o padrão |
+| `PendenciasADMSugestoes` | as sugestões de kit anotadas quando alguém entra, sobe de grau ou é desligado; aberta, criada ou ignorada |
 | `FormularioSocial` | as Ações Sociais da RJ4 lidas do formulário oficial do clube (de 01/12/2026 em diante, sem e-mail), reescrita a cada busca; só o Painel Social lê |
 | `FichaWhatsApp` | quem recebe a ficha de admissão no WhatsApp: uma linha por link (as 6 divisões e o Regional), com nome e telefone |
 | `PainelSocial` | o caderno do Painel Social: o que o Social Regional registra no ➕ (Ação Social de uma divisão ou Reunião dos sociais, com a ATA); não é evento e só o Painel lê |
@@ -1670,6 +1673,76 @@ cards lado a lado, Entrada e Saída, e mostra apenas o formulário escolhido.
   saldo não muda; a exclusão fica no 📜 Registros. O Gerar relatório traz
   sempre as entradas e as saídas. **Precisa do Code.gs na versão
   `2026-11-17-estoque-adm-excluir`.**
+- **Reservado (10/12/2026):** na aba Estoque, cada material mostra embaixo
+  do nome o que as Pendências já prometeram dele ("📌 2 reservados · falta
+  1"). Conta de `reservasPorMaterial` (`js/dominio/pendencias-adm.js`).
+
+## 📌 Pendências do ADM Regional (10/12/2026)
+
+O plano inteiro, com a etapa 2 (kits e sugestões automáticas), está em
+`PLANO-PENDENCIAS-ADM.md`. O card **Pendências** aparece só em Regional →
+ADM, logo depois do Estoque ADM. Com as pendências já lidas, a explicação do
+card vira o resumo ("3 abertas · 1 pra entregar · 1 atrasada"); a área ADM
+do Regional busca o Estoque ADM em segundo plano ao abrir, pra isso.
+
+- **Dados:** aba `PendenciasADM` (ver `CAB_PENDENCIAS_ADM` no Code.gs).
+  Chegam **junto com o Estoque ADM**: `dadosEstoqueAdm` devolve `itens`,
+  `movimentos` e `pendencias`, e toda gravação dos dois devolve os três
+  (`guardarEstoqueAdm` em `dados/carregar.js` guarda). Sem `pendencias` na
+  resposta (Code.gs antigo), a tela avisa que falta publicar.
+- **Tipos:** 📦 entrega (material do estoque ou digitado, quantidade e pra
+  quem — integrante ou divisão, obrigatório) e 📝 tarefa (texto livre, pra
+  quem opcional). Situação: `aberta`, `encomendado` (só entrega) ou
+  `resolvida` (`como`: `estoque`, `fora` ou `concluida`).
+- **O aviso de estoque não é gravado:** `coberturaPendencias` calcula pelo
+  saldo de hoje, por ordem de chegada (`criadaEm`): a mais antiga pega o
+  estoque primeiro — duas pendências de 1 colete com 1 no estoque, uma ✅ e
+  a outra ❌. ✅ tem · ⚠️ tem só parte · ❌ não tem · 🛒 encomendado. A
+  digitada liga no material pelo nome (sem acento/maiúscula) quando ele
+  existir.
+- **Entregar** (`pendenciaAdmEntregar`) lança a SAÍDA no Estoque ADM pra
+  quem a pendência é e soma no "Entregue"; pode ser parcial ("Entregar 4
+  agora (fica 1)"). O **lote** (☑️ Entregar várias de uma vez, e o "Entregar
+  tudo que tem no estoque" da aba Por integrante) é tudo ou nada no
+  servidor. **Chegou** (`pendenciaAdmChegou`) lança a ENTRADA (cadastra o
+  material, com o tipo adivinhado pelo nome) e a pendência volta a aberta.
+  Os dois levam um código de operação (`op`): o mesmo pedido repetido (o
+  `api()` reenvia quando a conexão cai) não lança duas vezes.
+- **🛒 O que encomendar:** `listaDeCompras` soma por material o que as
+  abertas pedem e o estoque não cobre (sem as já encomendadas); copia pro
+  WhatsApp e "marca tudo como encomendado" (`pendenciaAdmSituacao`, várias
+  de uma vez, tudo ou nada).
+- **Ordem das abertas:** atrasadas, prontas pra entregar, prazo perto
+  (até 3 dias), tarefas, parte, sem estoque, encomendadas.
+- **Corrigir:** editar e excluir só nas abertas; a resolvida tem **Reabrir**,
+  que **não desfaz** a saída do estoque (a tela avisa: anula-se lá).
+- Exclusivas do Regional pela mesma guarda do Estoque ADM
+  (`exigirRegionalEstoqueAdm`). Tudo vai pro 📜 Registros.
+  **Precisa do Code.gs na versão `2026-12-10-pendencias-adm`.**
+- **Etapa 2 (também 10/12/2026) — kits, sugestões e devolução:**
+  - **🔄 Devolução** (tipo `devolucao`): o que quem saiu tem de devolver.
+    Fica no card "A receber", fora das abertas, do aviso de estoque e da
+    lista de compras. **Recebido** (`pendenciaAdmReceber`, uma ou todas de
+    um integrante) pergunta item a item se volta pro estoque: sim lança a
+    ENTRADA (`como: 'estoque'`), não só fecha (`como: 'guardado'`). Editar a
+    devolução de quem já saiu mantém quem devolve (o servidor guarda o
+    destino quando ele não mudou).
+  - **🧰 Kits** (aba Kits, `PendenciasADMKits`): `entrada`, `saida` e
+    `grau-I` a `grau-X`. Sem linha vale o padrão (entrada: 1 Camisa oficial;
+    saída: 1 Colete "só se ele tiver" + 1 Camisa oficial; graus vazios);
+    gravado vazio é vazio. O padrão está nos dois lados:
+    `KITS_PADRAO_PENDENCIAS_ADM` (Code.gs) e `KITS_PADRAO` (domínio).
+  - **💡 Sugestões** (`PendenciasADMSugestoes`): o servidor anota em
+    `salvarMembro` (integrante novo — inclusive a ficha aprovada — e quem
+    **sobe** de grau) e no desligamento (`registrarMovimento`), só se o kit
+    tiver item. `anotarSugestaoPendenciaAdm` nunca derruba o cadastro. O
+    `membroRemover` (cadastro feito errado) apaga a sugestão aberta dele.
+    Na tela, `rascunhoDaSugestao` monta os itens já com o material do
+    estoque quando dá; no "só se ele tiver", `saidaPraMembro` procura saída
+    do mesmo material — ou de qualquer colete — pra ele no Estoque ADM: achou,
+    vem marcado e com o colete dele escolhido. [Criar pendências]
+    (`pendenciaAdmSugestaoCriar`) vira entrega (entrou/subiu) ou devolução
+    (saiu); [Ignorar] (`pendenciaAdmSugestaoIgnorar`). Não é retroativo.
 
 ## 📜 Registros (o diário do app)
 
