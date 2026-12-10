@@ -16,7 +16,6 @@
 //     prazo ('aaaa-mm-dd' ou ''), observacao, criadaEm ('aaaa-mm-dd hh:mm:ss'),
 //     encomendadoEm, resolvidaEm, como: 'estoque' | 'fora' | 'concluida' | '' }
 
-import { GRAUS } from '../nucleo/config.js';
 import { formatDataBR, hojeISO } from '../nucleo/util.js';
 
 export const TAMANHO_MAXIMO_TAREFA = 120;
@@ -251,8 +250,13 @@ export const KITS_PADRAO = {
     { material: 'Camisa oficial', materialId: '', quantidade: 1, seTiver: false }],
 };
 
+// Os graus com kit: do X ao V, na ordem em que se sobe (decisao do clube,
+// 10/12/2026 - do IV pra cima nao tem kit). O Code.gs ainda aceita os
+// outros, mas a tela nao oferece, entao nunca ha kit nem sugestao deles.
+export const GRAUS_COM_KIT = ['X', 'IX', 'VIII', 'VII', 'VI', 'V'];
+
 export function chavesDosKits() {
-  return ['entrada', 'saida'].concat(GRAUS.map(g => `grau-${g}`));
+  return ['entrada', 'saida'].concat(GRAUS_COM_KIT.map(g => `grau-${g}`));
 }
 
 export function kitDe(kits, chave) {

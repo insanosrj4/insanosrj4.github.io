@@ -106,7 +106,7 @@ log('=== Pendências ADM, etapa 2: kits, sugestões e devolução ===');
 {
   confere('sem kit gravado vale o padrão; gravado vazio é vazio',
     [PA.kitDe({}, 'entrada').map(x => x.material), PA.kitDe({ entrada: [] }, 'entrada'), PA.kitDe({}, 'grau-IX')], [['Camisa oficial'], [], []]);
-  confere('os 12 kits, na ordem', PA.chavesDosKits(), ['entrada', 'saida', 'grau-I', 'grau-II', 'grau-III', 'grau-IV', 'grau-V', 'grau-VI', 'grau-VII', 'grau-VIII', 'grau-IX', 'grau-X']);
+  confere('os kits: entrada, saída e do grau X ao V, na ordem em que se sobe', PA.chavesDosKits(), ['entrada', 'saida', 'grau-X', 'grau-IX', 'grau-VIII', 'grau-VII', 'grau-VI', 'grau-V']);
   const kits = { 'grau-X': [{ material:'Patch X', materialId:'', quantidade:1 }] };
   confere('quem entrou leva o kit de entrada e o do grau dele',
     PA.itensDaSugestao({ motivo:'entrada', grau:'X' }, kits).map(x => x.material), ['Camisa oficial', 'Patch X']);

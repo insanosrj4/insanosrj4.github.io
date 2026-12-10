@@ -3449,7 +3449,7 @@ a.btn { text-decoration: none; }
     [data-tela="menu-org"], [data-tela="area"],
     [data-tela^="admin:doacoes"], [data-tela^="admin:painel-social"], [data-tela^="admin:acoes-sociais"],
     /* Etapa 2: ADM */
-    [data-tela^="admin:caixinha"], [data-tela^="admin:estoque-adm"], [data-tela^="admin:movimentos"],
+    [data-tela^="admin:caixinha"], [data-tela^="admin:estoque-adm"], [data-tela^="admin:pendencias-adm"], [data-tela^="admin:movimentos"],
     [data-tela="admin:membros"], [data-tela="admin:presencas"], [data-tela="admin:carteirinhas"], [data-tela="admin:pretendentes"],
     /* Etapa 3: Operacional */
     [data-tela="admin:eventos"], [data-tela="admin:encerrados"], [data-tela^="admin:insights"], [data-tela^="admin:funcoes"],

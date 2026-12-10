@@ -44,7 +44,7 @@ código: `CONTEXTO-PROJETO.md`, seção "📌 Pendências do ADM Regional". Card
 - Kits editáveis. Já vêm preenchidos:
   - **Entrada no clube**: 1 Camisa oficial;
   - **Saída do clube (devolução)**: 1 Colete + 1 Camisa oficial;
-  - **Por grau**: vazios (ex.: patch do grau). Kit vazio não sugere.
+  - **Por grau** (do X ao V; do IV pra cima não tem): vazios (ex.: patch do grau). Kit vazio não sugere.
 - Quando sugere: integrante **cadastrado** (kit de entrada + kit do grau),
   **subiu** de grau (kit do grau novo, inclusive subir pro V) e
   **desligamento** (devolução). Transferência, afastamento e retorno não.

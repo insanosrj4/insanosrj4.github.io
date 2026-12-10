@@ -1728,7 +1728,7 @@ do Regional busca o Estoque ADM em segundo plano ao abrir, pra isso.
     devolução de quem já saiu mantém quem devolve (o servidor guarda o
     destino quando ele não mudou).
   - **🧰 Kits** (aba Kits, `PendenciasADMKits`): `entrada`, `saida` e
-    `grau-I` a `grau-X`. Sem linha vale o padrão (entrada: 1 Camisa oficial;
+    `grau-X` a `grau-V` (do IV pra cima não tem kit; o Code.gs ainda aceita, a tela não oferece). Sem linha vale o padrão (entrada: 1 Camisa oficial;
     saída: 1 Colete "só se ele tiver" + 1 Camisa oficial; graus vazios);
     gravado vazio é vazio. O padrão está nos dois lados:
     `KITS_PADRAO_PENDENCIAS_ADM` (Code.gs) e `KITS_PADRAO` (domínio).
