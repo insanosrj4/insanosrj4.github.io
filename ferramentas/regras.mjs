@@ -2096,6 +2096,20 @@ log('=== ficha de admissão: máscaras, CPF e a conferência antes de enviar ===
   confere('o texto da ficha: datas, Não, colete e parcelas como se lê',
     ['Data de nascimento: 21/05/1990', 'Possui carro?: Não', 'Material do colete: Couro (R$ 900,00)', 'Em quantas vezes?: 4x (com juros da operadora)'].every(l => texto.includes(l)), true);
   confere('o texto da ficha: quem indicou só aparece no Indicado', texto.some(l => l.startsWith('Quem te indicou')), false);
+  // A ficha no WhatsApp do ADM (10/12/2026).
+  confere('o número do WhatsApp: com o 55 na frente, só com DDD',
+    ['(21) 97777-6666', '(21) 3333-4444', '5521977776666', '977776666', ''].map(A.numeroWhatsApp),
+    ['5521977776666', '552133334444', '5521977776666', '', '']);
+  const fichaCur = { ...completa, divisao: 'curicica', situacao: 'Em análise', enviadoEm: '14/11/2026 10:00' };
+  const msg = A.mensagemFichaWhatsApp(fichaCur, 'Bull');
+  confere('a mensagem: o oi pro ADM e, embaixo, a ficha inteira do 📋 WhatsApp',
+    [msg.split('\n')[0], msg.endsWith(A.textoFichaAdmissao(fichaCur))],
+    ['Fala, *Bull*! Acabei de preencher a minha ficha de admissão no link da Divisão Curicica.', true]);
+  confere('sem o nome do ADM, o oi sem nome', A.mensagemFichaWhatsApp(fichaCur, '').split('\n')[0].startsWith('Fala! '), true);
+  const lw = A.linkFichaWhatsApp('(21) 97777-6666', msg);
+  confere('o link abre a conversa com o número e o texto inteiro',
+    [lw.startsWith('https://wa.me/5521977776666?text='), decodeURIComponent(lw.split('?text=')[1]) === msg], [true, true]);
+  confere('sem número válido, sem link', A.linkFichaWhatsApp('9999', msg), '');
   confere('a planilha tem uma coluna por campo da ficha (mais as 5 de controle e o ID Membro)', cab ? cab.length : 0, A.CAMPOS_FICHA.length + 6);
   const colMembro = Number((/var COL_PRETENDENTE_MEMBRO = (\d+);/.exec(gs) || [])[1]);
   confere('o ID Membro fica na coluna do COL_PRETENDENTE_MEMBRO, logo depois de "Quem Indicou"',
@@ -2116,7 +2130,7 @@ log('=== ficha de admissão: máscaras, CPF e a conferência antes de enviar ===
   const bloco = /var ACOES_PROTEGIDAS = \[([\s\S]*?)\];/.exec(code)[1].replace(/\/\/.*$/gm, '');
   const protegidas = [...bloco.matchAll(/'([a-zA-Z]+)'/g)].map(m => m[1]);
   const LEITURAS = ['responsavel', 'doacoes', 'caixinha', 'movimentos', 'estoqueAdm', 'acoesSociais', 'fichaMembro',
-    'fichasVarias', 'aniversarios', 'funcoesEspeciais', 'pretendentes', 'registro', 'fichaCadastro', 'formularioSocial', 'painelSocial'];
+    'fichasVarias', 'aniversarios', 'funcoesEspeciais', 'pretendentes', 'registro', 'fichaCadastro', 'formularioSocial', 'painelSocial', 'fichaWhatsApp'];
   const semFrase = protegidas.filter(a => !LEITURAS.includes(a)).concat(['presenca']).filter(a => !F.ehGravacaoComAviso(a));
   confere('toda gravação tem a frase do balão', semFrase, []);
   confere('leitura e ficha do pretendente não abrem balão', LEITURAS.concat(['dados', 'presencas', 'admissaoEnviar']).filter(a => F.ehGravacaoComAviso(a)), []);

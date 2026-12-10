@@ -514,6 +514,14 @@ export let state = {
   // dd/mm/aaaa), erros (da conferencia) }, ou null.
   pretendenteEditando: null,
   pretendentesAprovadosAbertos: false,
+  // Quem recebe a ficha no WhatsApp (10/12/2026), um por link:
+  // { barra: { nome, telefone }, ... } (sem chave = sem numero), ou null
+  // enquanto nao chegou. O erro, se a planilha nao respondeu (ou e antiga).
+  // Editando: { divisao, nome, telefone } do formulario aberto, ou null.
+  fichaWhatsApp: null,
+  fichaWhatsAppErro: null,
+  fichaWhatsAppEditando: null,
+  fichaWhatsAppSalvando: false,
 
   movimentosDados: null,
   movimentosDadosEscopo: null,

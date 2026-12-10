@@ -191,6 +191,9 @@ precisa abrir. Cada aba nasce sozinha no primeiro uso. Abas em uso:
   do clube, de 01/12/2026 em diante e sem e-mail. Reescrita a cada busca
   (madrugada ou 🔄 Buscar agora); só o Painel Social lê. Apagar não estraga
   nada: volta na próxima busca.
+- `FichaWhatsApp` — quem recebe a ficha de admissão no WhatsApp (nome e
+  telefone, um por link), cadastrado no card 📝 Pretendentes. Nasce sozinha
+  no primeiro cadastro.
 - `PainelSocial` — o caderno do Painel Social (desde 07/12/2026): o que o
   Social Regional registra no ➕ (Ação Social de uma divisão ou Reunião dos
   sociais, com a ATA). Não é evento: só o Painel lê. Nasce sozinha no

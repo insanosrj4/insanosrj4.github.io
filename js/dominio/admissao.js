@@ -343,6 +343,31 @@ export function partesDoPretendente(p) {
   }));
 }
 
+// ---------- a ficha no WhatsApp do ADM (10/12/2026) ----------
+// Cada link tem quem recebe (nome e telefone, no card Pretendentes). O
+// pretendente toca em "Enviar ficha" e, gravada a ficha, o WhatsApp dele
+// abre na conversa com esse numero, com a ficha inteira ja escrita.
+
+// So os digitos, com o 55 do Brasil na frente: (21) 99999-9999 -> 5521999999999.
+// Vazio se nao e um telefone com DDD.
+export function numeroWhatsApp(telefone) {
+  const d = String(telefone || '').replace(/\D/g, '');
+  if (d.length === 10 || d.length === 11) return `55${d}`;
+  if ((d.length === 12 || d.length === 13) && d.startsWith('55')) return d;
+  return '';
+}
+
+// O texto que o pretendente manda: um oi pro ADM e a ficha inteira.
+export function mensagemFichaWhatsApp(p, nomeAdm) {
+  const nome = String(nomeAdm || '').trim();
+  return `Fala${nome ? `, *${nome}*` : ''}! Acabei de preencher a minha ficha de admissão no link da ${nomeDivisaoAdmissao(p.divisao)}.\n\n${textoFichaAdmissao(p)}`;
+}
+
+export function linkFichaWhatsApp(telefone, texto) {
+  const numero = numeroWhatsApp(telefone);
+  return numero ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` : '';
+}
+
 // A ficha inteira em texto, pro WhatsApp e pro PDF (o mesmo texto nos dois).
 // E o que se usa pra passar os dados pro sistema do clube.
 export function textoFichaAdmissao(p) {

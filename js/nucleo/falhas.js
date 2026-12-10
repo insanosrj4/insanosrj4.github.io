@@ -56,6 +56,7 @@ const O_QUE = {
   pretendenteAprovar: 'aprovar o pretendente',
   pretendenteRemover: 'apagar a ficha',
   pretendenteEditar: 'salvar a correção da ficha',
+  fichaWhatsAppSalvar: 'salvar o WhatsApp da ficha',
   formularioSocialBuscar: 'buscar o formulário oficial',
   painelSocialSalvar: p => (p && p.ata !== undefined ? 'salvar a ATA' : 'salvar o registro do Painel'),
   painelSocialRemover: 'apagar o registro do Painel',

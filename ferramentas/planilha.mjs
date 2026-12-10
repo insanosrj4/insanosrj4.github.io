@@ -1990,6 +1990,51 @@ log('=== ficha de admissão: o link do pretendente grava sem PIN, e confere tudo
 }
 
 log('');
+log('=== ficha no WhatsApp: quem recebe, um por link, e só quem mandou a ficha vê o número ===');
+{
+  const p = montaPlanilha([], []);
+  const { contexto } = carregaCodeGs(p, { PIN_REGIONAL: '0418', PIN_BARRA: '1801', PIN_OESTE: '1802' });
+  const X = (a, x) => { try { return contexto.executarERegistrar(a, x); } catch (e) { return { ok: false, erro: e.message }; } };
+  const barra = { escopo: 'barra', pin: '1801', divisao: 'barra' };
+  const reg = { escopo: 'regional', pin: '0418' };
+  const ficha = (extra) => ({ divisao: 'barra', nomeColete: 'Lobo', nomeCompleto: 'João da Silva', cpf: '529.982.247-25',
+    rg: '12.345.678-9', nascimento: '1990-05-21', profissao: 'Mecânico', moto: 'Sim', carro: 'Nao', cep: '22790-000',
+    endereco: 'Av. das Américas', numero: '100', complemento: 'Bloco 2', bairro: 'Recreio', cidade: 'Rio de Janeiro', uf: 'RJ',
+    celular: '21999998888', telResidencial: '2122223333', email: 'joao@email.com', emergenciaNome: 'Maria',
+    emergenciaParentesco: 'Esposa', emergenciaTelefone: '21988887777', camisa: 'G', colete: 'G6',
+    coleteMaterial: 'Jeans', pagamento: 'À vista', parcelas: '', coletePagamento: '2026-12-10', origem: 'Evento',
+    quemIndicou: '', site: '', ...extra });
+
+  confere('ler sem PIN é recusado (é telefone)', X('fichaWhatsApp', { divisao: 'barra' }).ok, false);
+  confere('salvar sem PIN é recusado', X('fichaWhatsAppSalvar', { divisao: 'barra', nome: 'Bull', telefone: '21977776666' }).ok, false);
+  confere('nada salvo: a ficha chega sem número', [X('fichaWhatsApp', barra).contatos, X('admissaoEnviar', ficha()).whatsapp], [{}, undefined]);
+  confere('a Barra salva o dela', X('fichaWhatsAppSalvar', { ...barra, nome: ' Bull  - ADM ', telefone: '21977776666' }).contato,
+    { nome: 'Bull - ADM', telefone: '(21) 97777-6666' });
+  confere('a Barra NÃO mexe no do Oeste', X('fichaWhatsAppSalvar', { ...barra, divisao: 'oeste', nome: 'X', telefone: '21911112222' }).ok, false);
+  confere('nem lê o do Oeste', X('fichaWhatsApp', { ...barra, divisao: 'oeste' }).ok, false);
+  confere('sem nome é recusado', X('fichaWhatsAppSalvar', { ...barra, nome: ' ', telefone: '21977776666' }).ok, false);
+  confere('telefone sem DDD é recusado', X('fichaWhatsAppSalvar', { ...barra, nome: 'Bull', telefone: '977776666' }).ok, false);
+  confere('o Regional salva o do Oeste e o dele', [
+    X('fichaWhatsAppSalvar', { ...reg, divisao: 'oeste', nome: 'Costa', telefone: '(21) 3333-4444' }).ok,
+    X('fichaWhatsAppSalvar', { ...reg, divisao: 'regional', nome: 'Tedboy', telefone: '21966665555' }).ok], [true, true]);
+  confere('o Regional lê os de todos; a Barra, só o dela', [Object.keys(X('fichaWhatsApp', { ...reg, divisao: 'regional' }).contatos).sort(),
+    Object.keys(X('fichaWhatsApp', barra).contatos)], [['barra', 'oeste', 'regional'], ['barra']]);
+  confere('salvar de novo troca a linha, não cria outra',
+    [X('fichaWhatsAppSalvar', { ...barra, nome: 'Bull', telefone: '21977776666' }).ok, p.abas.FichaWhatsApp.dados.length], [true, 4]);
+  confere('a ficha da Barra volta com quem recebe', X('admissaoEnviar', ficha({ cpf: '111.444.777-35' })).whatsapp,
+    { nome: 'Bull', telefone: '(21) 97777-6666' });
+  confere('ficha recusada não devolve número', X('admissaoEnviar', ficha({ cpf: '111.444.777-35' })).whatsapp, undefined);
+  confere('o campo-isca (robô) não leva o número', X('admissaoEnviar', ficha({ cpf: '123.456.789-09', site: 'spam' })).whatsapp, undefined);
+  confere('cada link com o seu', X('admissaoEnviar', ficha({ cpf: '390.533.447-05', divisao: 'oeste' })).whatsapp.nome, 'Costa');
+  confere('telefone vazio tira o número', [X('fichaWhatsAppSalvar', { ...reg, divisao: 'oeste', nome: '', telefone: '' }).contato,
+    X('admissaoEnviar', ficha({ cpf: '853.513.468-93', divisao: 'oeste' })).whatsapp, p.abas.FichaWhatsApp.dados.length], [null, undefined, 3]);
+  const anotados = p.abas.Registro.dados.slice(1).filter(l => l[1] === 'WhatsApp da ficha' && l[4] === 'OK').map(l => l[3]);
+  confere('no Registro, o nome de quem recebe e nunca o telefone',
+    [anotados.includes('Barra - RJ4 · recebe: Bull - ADM'), anotados.includes('Oeste - RJ4 · número tirado'),
+      p.abas.Registro.dados.some(l => /97777|3333/.test(l.join(' ')))], [true, true, false]);
+}
+
+log('');
 log('=== pretendentes: ler e mudar a situação, só com o PIN da divisão do link ===');
 {
   const p = montaPlanilha([], []);

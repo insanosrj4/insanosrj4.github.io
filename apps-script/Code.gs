@@ -21,7 +21,7 @@
 
 // Marcador para conferir o que esta publicado de fato: basta chamar a URL do
 // Web App com ?action=versao. Subir sempre junto com as alteracoes.
-var VERSAO = '2026-12-07-caderno-social';
+var VERSAO = '2026-12-10-ficha-whatsapp';
 
 var ABA_MEMBROS = 'Membros';
 var ABA_EVENTOS = 'Eventos';
@@ -48,6 +48,9 @@ var ABA_FUNCOES_EVENTOS = 'FuncoesEventos';
 var ABA_FUNCOES_PRESENCAS = 'FuncoesPresencas';
 var ABA_FUNCOES_CONFIG = 'FuncoesConfig';
 var ABA_PRETENDENTES = 'Pretendentes';
+// Quem recebe a ficha no WhatsApp (10/12/2026): o ADM de cada divisao e o do
+// Regional, um por link. Ver a secao FICHA NO WHATSAPP.
+var ABA_FICHA_WHATSAPP = 'FichaWhatsApp';
 
 // "Cargo" so faz sentido nos graus VI e V (ver CARGOS no js/nucleo/config.js):
 // sao os graus em que varios integrantes dividem o mesmo grau ocupando
@@ -259,6 +262,7 @@ var CHAVES_FUNCOES_CONFIG = ['caveira01'];
 // chave ('curicica'...), a do link. "Situacao" comeca em 'Novo'. CPF, RG e
 // endereco sao o dado mais sensivel da planilha: a aba fica A PARTE de
 // Membros, e ler (no card Pretendentes do organizador) vai pedir PIN.
+var CAB_FICHA_WHATSAPP = ['Divisao', 'Nome', 'Telefone', 'Atualizado em'];
 var CAB_PRETENDENTES = ['ID', 'Divisao', 'Situacao', 'Enviado em', 'Atualizado em',
   'Nome Colete', 'Nome Completo', 'CPF', 'RG', 'Nascimento', 'Profissao', 'Moto', 'Carro',
   'CEP', 'Endereco', 'Numero', 'Complemento', 'Bairro', 'Cidade', 'UF',
@@ -390,6 +394,8 @@ var ACOES_PROTEGIDAS = [
   // As fichas de admissao: CPF, RG e endereco. Enviar (admissaoEnviar) e
   // publico; ler e mexer, so com o PIN da divisao do link.
   'pretendentes', 'pretendenteSituacao', 'pretendenteAprovar', 'pretendenteRemover', 'pretendenteEditar',
+  // Quem recebe a ficha no WhatsApp (10/12/2026): telefone, ate pra ler.
+  'fichaWhatsApp', 'fichaWhatsAppSalvar',
   // A ficha de admissao de quem ja e irmao (na carteirinha): CPF, RG...
   'fichaCadastro',
   // O Registro: so o Regional le.
@@ -505,6 +511,8 @@ function executar(action, p) {
   if (action === 'pretendenteRemover') return comTrava(function () { return removerPretendente(p); });
   if (action === 'pretendenteEditar') return comTrava(function () { return editarPretendente(p); });
   if (action === 'fichaCadastro') return lerFichaCadastro(p);
+  if (action === 'fichaWhatsApp') return lerFichaWhatsApp(p);
+  if (action === 'fichaWhatsAppSalvar') return comTrava(function () { return salvarFichaWhatsApp(p); });
   // O link Atualizar-cadastro (27/11/2026): o irmao completa a propria
   // carteirinha. Ler e gravar sao publicos, como a ficha do pretendente -
   // mas ninguem le dado nenhum (so O QUE falta) e so se grava campo vazio.
@@ -626,7 +634,7 @@ var ROTULOS_REGISTRO = {
   funcaoPresencasSalvar: 'Funções: presenças', funcaoConfigSalvar: 'Funções: ajuste',
   pretendenteSituacao: 'Pretendente: situação', admissaoEnviar: 'Ficha de admissão',
   pretendenteAprovar: 'Pretendente aprovado', pretendenteRemover: 'Pretendente desistiu',
-  pretendenteEditar: 'Pretendente: ficha corrigida',
+  pretendenteEditar: 'Pretendente: ficha corrigida', fichaWhatsAppSalvar: 'WhatsApp da ficha',
   cadastroCompletar: 'Carteirinha pelo link', cadastroLinkSalvar: 'Link Atualizar-cadastro',
   formularioSocialBuscar: 'Formulário oficial',
   painelSocialSalvar: 'Painel Social: registro', painelSocialRemover: 'Painel Social: registro apagado',
@@ -645,6 +653,7 @@ var ROTULOS_LEITURA = {
   estoqueAdm: 'o Estoque ADM', acoesSociais: 'as Ações Sociais', fichaMembro: 'a carteirinha', fichasVarias: 'as carteirinhas',
   aniversarios: 'os aniversários', funcoesEspeciais: 'as Funções especiais', registro: 'o Registro',
   pretendentes: 'as fichas dos pretendentes', pretendentesContagem: 'a contagem da Mesa', fichaCadastro: 'a ficha de cadastro',
+  fichaWhatsApp: 'o WhatsApp da ficha',
   cadastroLista: 'a lista do Atualizar-cadastro', formularioSocial: 'o formulário oficial',
   painelSocial: 'o Painel Social'
 };
@@ -844,6 +853,8 @@ function detalheDoRegistro(a, p, r, antes) {
     // So QUAIS campos entraram, nunca o valor (telefone, saude...).
     case 'cadastroCompletar':
       x = [antes.nome || p.membroId, r.ok ? ((r.gravados || []).length ? (r.gravados || []).map(function (k) { return ROTULO_CAMPO_CADASTRO[k] || k; }).join(', ') : 'nada novo') : '']; break;
+    // O nome do ADM sim; o telefone nunca.
+    case 'fichaWhatsAppSalvar': x = [div(p.divisao), soDigitos(p.telefone) ? 'recebe: ' + linhaCurta(p.nome, 60) : 'número tirado']; break;
     case 'cadastroLinkSalvar': x = [ehVerdadeiro(p.aberto) ? 'aberto' : 'fechado']; break;
     case 'formularioSocialBuscar': x = ['buscado agora', r.ok ? detalheDaBuscaDoFormulario(r) : '']; break;
     // Os detalhes e a ATA ficam fora: so o que diz qual registro foi.
@@ -2541,7 +2552,55 @@ function receberFichaAdmissao(p) {
   // Desde 25/11/2026 a ficha ja entra Em analise (o "Novo" saiu): a mesa
   // ja comeca a lancar no sistema do clube assim que ela chega.
   gravarLinhaComoTexto(s, s.getLastRow() + 1, [novoId(), divisao, SITUACAO_PRETENDENTE_ANALISE, agora(), ''].concat(campos.valores, [''], campos.saude, campos.cnh || ['', '']));
-  return { ok: true };
+  // Quem recebe a ficha no WhatsApp (10/12/2026): so volta pra quem acabou
+  // de mandar uma ficha que passou em tudo - quem so abre o link nao ve.
+  var whatsapp = contatoFichaWhatsApp(divisao);
+  return whatsapp ? { ok: true, whatsapp: whatsapp } : { ok: true };
+}
+
+// ---------- FICHA NO WHATSAPP (10/12/2026) ----------
+// Pedido do Social Regional: o pretendente termina a ficha e ela ja vai pro
+// WhatsApp do ADM da divisao do link, no mesmo texto do 📋 WhatsApp do card
+// Pretendentes. Quem manda e o celular do pretendente (wa.me, aberto pela
+// pagina da ficha): nenhum servico de fora, nada pago. Aqui so se guarda o
+// nome e o telefone de quem recebe, um por divisao e um do Regional, que o
+// card Pretendentes cadastra (o Regional mexe em todos; a divisao, no dela).
+
+function contatoFichaWhatsApp(divisao) {
+  var s = planilha().getSheetByName(ABA_FICHA_WHATSAPP);
+  if (!s) return null;
+  var achado = acharLinha(s, function (l) { return String(l[0]) === divisao; });
+  if (!achado || soDigitos(achado.valores[2]).length < 10) return null;
+  return { nome: String(achado.valores[1] || ''), telefone: String(achado.valores[2] || '') };
+}
+
+// O de uma divisao, ou os 7 no Regional: { barra: { nome, telefone }, ... }.
+function lerFichaWhatsApp(p) {
+  var divisao = String(p.divisao || '');
+  if (!podeNaDivisao(divisao, String(p.pin || ''))) return SEM_PERMISSAO_DIVISAO;
+  var contatos = {};
+  (divisao === 'regional' ? ESCOPOS_VALIDOS : [divisao]).forEach(function (chave) {
+    var c = contatoFichaWhatsApp(chave);
+    if (c) contatos[chave] = c;
+  });
+  return { ok: true, contatos: contatos };
+}
+
+// Telefone vazio tira o numero (a ficha volta a chegar so no app).
+function salvarFichaWhatsApp(p) {
+  var divisao = String(p.divisao || '');
+  if (!podeNaDivisao(divisao, String(p.pin || ''))) return SEM_PERMISSAO_DIVISAO;
+  var s = aba(ABA_FICHA_WHATSAPP, CAB_FICHA_WHATSAPP);
+  var achado = acharLinha(s, function (l) { return String(l[0]) === divisao; });
+  if (!soDigitos(p.telefone)) {
+    if (achado) s.deleteRow(achado.indice);
+    return { ok: true, contato: null };
+  }
+  var nome = linhaCurta(p.nome, 60);
+  if (!nome) throw new Error('Preencha: nome de quem recebe');
+  var telefone = telefoneDaFicha(p.telefone, 'Telefone', true);
+  gravarLinhaComoTexto(s, achado ? achado.indice : s.getLastRow() + 1, [divisao, nome, telefone, agora()]);
+  return { ok: true, contato: { nome: nome, telefone: telefone } };
 }
 
 // Confere e arruma os campos de uma ficha - a mesma regra pra quem envia

@@ -447,7 +447,22 @@ export async function carregarPretendentes() {
   const escopo = state.adminEscopo;
   state.pretendentesCarregando = true;
   state.pretendentesErro = null;
+  state.fichaWhatsAppEditando = null;
   render();
+  // Quem recebe a ficha no WhatsApp vem junto, sem segurar a lista: se a
+  // planilha nao souber (Code.gs antigo), so a linha 📲 avisa.
+  state.fichaWhatsApp = null;
+  state.fichaWhatsAppErro = null;
+  api('fichaWhatsApp', { divisao: escopo }).then(r => {
+    if (state.adminEscopo !== escopo) return;
+    state.fichaWhatsApp = r.contatos || {};
+    render();
+  }).catch(e => {
+    anotarErroPego(e);
+    if (state.adminEscopo !== escopo) return;
+    state.fichaWhatsAppErro = e.message;
+    render();
+  });
   try {
     const r = await api('pretendentes', { divisao: escopo });
     if (state.adminEscopo !== escopo) return;

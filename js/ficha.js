@@ -9,6 +9,11 @@
 //
 // O que o pretendente envia vai pra aba Pretendentes da planilha
 // (admissaoEnviar, no Code.gs) - a unica gravacao sem PIN alem da presenca.
+// Desde 10/12/2026, se o link tem quem recebe no WhatsApp (o 📲 do card
+// Pretendentes), a planilha devolve o nome e o telefone junto com o
+// "recebido", e o mesmo toque no "Enviar ficha" abre o WhatsApp do
+// pretendente na conversa com o ADM, com a ficha inteira ja escrita. So
+// DEPOIS de gravada: o ADM nunca recebe ficha que nao esta no app.
 // Depois de enviar, ele nao ve nem edita mais a ficha: quem tem o link nao
 // pode ler a ficha de ninguem. Corrigir e com o ADM da divisao.
 
@@ -16,8 +21,9 @@ import { escoposNaOrdemOficial } from './nucleo/config.js';
 import { escapeHtml, mascaraData, dataISOdeBR, hojeISO } from './nucleo/util.js';
 import { anotarErroPego, apiPost, definirPagina } from './nucleo/api.js';
 import { ligarErrosDeTela } from './fila/erros-de-tela.js';
-import { PARTES_FICHA, CAMPOS_FICHA, MATERIAIS_COLETE, OBSERVACOES_ADMISSAO, divisaoDaPasta, nomeDivisaoAdmissao,
-  mascaraCpf, mascaraCep, mascaraTelefone, campoVisivel, conferirFicha, fichaParaEnvio } from './dominio/admissao.js';
+import { PARTES_FICHA, CAMPOS_FICHA, MATERIAIS_COLETE, OBSERVACOES_ADMISSAO, SITUACAO_ANALISE, divisaoDaPasta, nomeDivisaoAdmissao,
+  mascaraCpf, mascaraCep, mascaraTelefone, campoVisivel, conferirFicha, fichaParaEnvio,
+  linkFichaWhatsApp, mensagemFichaWhatsApp } from './dominio/admissao.js';
 
 const raiz = document.getElementById('app');
 // A divisao vem do endereco: o limpo (/Ficha-pretendentes/Barra, a pasta) ou
@@ -295,13 +301,25 @@ async function enviar() {
   botao.disabled = true;
   botao.textContent = 'Enviando…';
   try {
-    await apiPost('admissaoEnviar', {
-      ...fichaParaEnvio(valores),
+    const envio = fichaParaEnvio(valores);
+    const r = await apiPost('admissaoEnviar', {
+      ...envio,
       divisao: divisao.chave,
       site: document.getElementById('f-site').value,
     });
     enviado = true;
-    desenharRecebida(valores.nomeColete);
+    const whats = r && r.whatsapp;
+    const ficha = { ...envio, divisao: divisao.chave, situacao: SITUACAO_ANALISE, enviadoEm: agoraBR() };
+    const recebida = {
+      nome: valores.nomeColete,
+      adm: whats ? whats.nome : '',
+      link: whats ? linkFichaWhatsApp(whats.telefone, mensagemFichaWhatsApp(ficha, whats.nome)) : '',
+    };
+    lembrarRecebida(recebida);
+    desenharRecebida(recebida);
+    // O mesmo toque abre o WhatsApp. Num celular que nao deixa abrir sozinho,
+    // fica o botao da tela de "recebida".
+    if (recebida.link) location.href = recebida.link;
   } catch (e) {
     anotarErroPego(e);
     const semRede = e instanceof TypeError;
@@ -317,16 +335,43 @@ async function enviar() {
 
 // ---------- depois de enviar ----------
 
-function desenharRecebida(nome) {
+const agoraBR = () => new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+
+// A tela de "recebida" fica guardada nesta aba (sessionStorage): quem volta
+// do WhatsApp pro navegador encontra ela, e nao a ficha em branco de novo.
+// Fechou a aba, some.
+const CHAVE_RECEBIDA = 'insanos-ficha-recebida-' + (divisao ? divisao.chave : '');
+function lembrarRecebida(recebida) {
+  try { sessionStorage.setItem(CHAVE_RECEBIDA, JSON.stringify(recebida)); } catch (e) { /* sem guardar, so nao reabre */ }
+}
+function recebidaGuardada() {
+  try { return JSON.parse(sessionStorage.getItem(CHAVE_RECEBIDA) || 'null'); } catch (e) { return null; }
+}
+
+function desenharRecebida(recebida) {
+  const nome = String(recebida.nome || '').trim();
+  const adm = String(recebida.adm || '').trim();
   raiz.innerHTML = `
     ${cabecalho(nomeDivisao)}
     <div class="card ficha-recebida">
       <div class="ficha-recebida-titulo">✅ Ficha recebida</div>
-      <p>Valeu, <strong>${escapeHtml(String(nome || '').trim())}</strong>! Sua ficha chegou na ${escapeHtml(nomeDivisao)}.
-      O ADM vai seguir com a sua entrada.</p>
+      <p>Valeu, <strong>${escapeHtml(nome)}</strong>! Sua ficha chegou na ${escapeHtml(nomeDivisao)}.
+      ${recebida.link ? '' : 'O ADM vai seguir com a sua entrada.'}</p>
+      ${recebida.link ? `
+        <p class="ficha-whats-passo">📲 Agora é só apertar <strong>enviar</strong> no WhatsApp: a sua ficha já está escrita pro${adm ? ` <strong>${escapeHtml(adm)}</strong>` : ' ADM'}.</p>
+        <a class="btn block ficha-whats-botao" href="${escapeHtml(recebida.link)}">📲 O WhatsApp não abriu? Toque aqui</a>` : ''}
+      <button type="button" class="ficha-outra" id="ficha-outra">📝 Preencher outra ficha</button>
     </div>
     ${htmlObservacoes()}
     <div class="footer-admin"><div class="brand-tag">INSANOS MC · REGIONAL RJ4</div></div>`;
+  document.getElementById('ficha-outra').addEventListener('click', () => {
+    try { sessionStorage.removeItem(CHAVE_RECEBIDA); } catch (e) { /* ok */ }
+    enviado = false;
+    sujo = false;
+    Object.keys(escolhas).forEach(k => delete escolhas[k]);
+    desenharFicha();
+    window.scrollTo(0, 0);
+  });
   window.scrollTo(0, 0);
 }
 
@@ -343,5 +388,6 @@ function desenharLinkErrado() {
 definirPagina('Ficha de admissão' + (nomeDivisao ? ' · ' + nomeDivisao : ''));
 ligarErrosDeTela();
 
-if (divisao) desenharFicha();
-else desenharLinkErrado();
+if (!divisao) desenharLinkErrado();
+else if (recebidaGuardada()) { enviado = true; desenharRecebida(recebidaGuardada()); }
+else desenharFicha();

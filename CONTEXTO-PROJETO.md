@@ -199,6 +199,7 @@ pronto. Dá pra abrir e consertar um dado à mão, se preciso.
 | `EstoqueADMItens` | cadastro dos materiais administrativos do Regional; uma linha por material |
 | `EstoqueADMMovimentacoes` | livro permanente de entradas, saídas e anulações do Estoque ADM; o saldo é calculado a partir dele |
 | `FormularioSocial` | as Ações Sociais da RJ4 lidas do formulário oficial do clube (de 01/12/2026 em diante, sem e-mail), reescrita a cada busca; só o Painel Social lê |
+| `FichaWhatsApp` | quem recebe a ficha de admissão no WhatsApp: uma linha por link (as 6 divisões e o Regional), com nome e telefone |
 | `PainelSocial` | o caderno do Painel Social: o que o Social Regional registra no ➕ (Ação Social de uma divisão ou Reunião dos sociais, com a ATA); não é evento e só o Painel lê |
 | `Caixinha` | uma linha por divisão × mês × integrante que devia pagar, com Sim/Não e o **valor** pago |
 | `CaixinhaFinanceiro` | o controle financeiro da caixinha: uma linha por entrada ou saída lançada, e o saldo inicial de cada divisão |
@@ -1250,6 +1251,45 @@ dizendo o que vai acontecer.
   fica só na ficha (📝 Ficha de cadastro), como CPF e RG. **Precisa do Code.gs
   `2026-11-30-cnh-ficha` publicado antes do app.**
 
+## 📲 A ficha vai pro WhatsApp do ADM (10/12/2026)
+
+Pedido do Social Regional: o pretendente termina a ficha e o ADM da divisão
+já recebe tudo no WhatsApp, no mesmo texto do 📋 WhatsApp do card
+Pretendentes, sem ninguém copiar e colar.
+
+- **Quem manda é o celular do pretendente**, pelo link do WhatsApp
+  (`wa.me`), e não um serviço de fora: nada pago, nada de API da Meta, e
+  CPF, saúde e endereço não passam por empresa nenhuma. A API oficial (chip
+  próprio, conta empresarial, pago por mensagem) e os serviços não oficiais
+  (risco de bloqueio, dado sensível em servidor de terceiro) foram vistos e
+  deixados de lado.
+- **Um toque só:** o "Enviar ficha" grava e, com a planilha confirmando,
+  já abre o WhatsApp na conversa com o ADM, com a ficha escrita
+  (`mensagemFichaWhatsApp` = "Fala, *Nome*! Acabei de preencher..." + o
+  `textoFichaAdmissao`; `linkFichaWhatsApp`, em `dominio/admissao.js`). O
+  WhatsApp só abre **depois** de gravada: o ADM nunca recebe ficha que não
+  está no app. Celular que não deixa abrir outro app sozinho (às vezes o
+  iPhone) fica com o botão "📲 O WhatsApp não abriu? Toque aqui" na tela de
+  recebida. A tela de recebida fica guardada na aba (`sessionStorage`), pra
+  quem volta do WhatsApp não ver a ficha em branco; "📝 Preencher outra
+  ficha" limpa.
+- **Quem recebe** se cadastra no card 📝 Pretendentes, embaixo de cada link:
+  **📲 Recebe no WhatsApp: Nome · telefone** com ✏️ Trocar, ou o aviso
+  "⚠️ Ninguém recebe no WhatsApp" com ➕ Cadastrar. Nome e telefone, **um
+  por link** (as 6 divisões e o Regional; decisão do Social Regional). O
+  Regional mexe nos 7; a divisão, só no dela. Telefone vazio (🗑️ Tirar o
+  número) volta a ficha a chegar só no app. Sem número, a ficha funciona
+  como antes.
+- **O número não fica à vista na página da ficha:** só volta, junto com o
+  "recebido" (`receberFichaAdmissao`), pra quem acabou de mandar uma ficha
+  que passou em tudo. O campo-isca (robô) não recebe.
+- Code.gs: aba `FichaWhatsApp` (Divisao, Nome, Telefone, Atualizado em),
+  ações `fichaWhatsApp` e `fichaWhatsAppSalvar`, protegidas pelo PIN da
+  divisão (`podeNaDivisao`). No 📜 Registro, "WhatsApp da ficha", com o nome
+  de quem recebe e **nunca o telefone**. Code.gs antigo: o card avisa que
+  não deu pra ver quem recebe, e a ficha chega só no app.
+- **Precisa do Code.gs `2026-12-10-ficha-whatsapp` publicado antes do app.**
+
 ## 🗂️ A página da Mesa (os pretendentes fora do app)
 
 Criada em 25/11/2026, a pedido do Social Regional: um link pros integrantes
@@ -1889,7 +1929,7 @@ a cada mudança:
 | `servidor.py` | serve o app local com o cache desligado |
 | `estrutura.py` | 7 verificações: imports circulares, hierarquia de camadas, sintaxe, nome sem import, import sobrando, ações sem tratador |
 | `regras.mjs` | as regras do clube que, se quebrarem, saem erradas numa convocação sem ninguém perceber |
-| `telas.mjs` | desenha as 419 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
+| `telas.mjs` | desenha as 425 telas e abas com dados falsos; com `--html` grava tudo para comparar antes/depois |
 | `planilha.mjs` | roda o `Code.gs` de verdade contra uma planilha de mentira: encerramento automático, PIN, relatório individual, responsável, textos, chamada do evento, doações, caixinha e entrada/saída |
 
 O `--html` do `telas.mjs` é a rede de proteção mais útil: captura o HTML de
@@ -2041,7 +2081,7 @@ ferramentas, acima):
 
     py ferramentas/estrutura.py     # imports, camadas, sintaxe, ações
     node ferramentas/regras.mjs     # ordem hierárquica e formato da convocação
-    node ferramentas/telas.mjs      # desenha as 419 telas e abas
+    node ferramentas/telas.mjs      # desenha as 425 telas e abas
     node ferramentas/planilha.mjs   # o encerramento automático, no Code.gs
 
 Eles dizem que o app **não quebrou**, não que está bonito: não cobrem

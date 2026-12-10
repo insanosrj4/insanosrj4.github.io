@@ -3254,6 +3254,24 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .pret-link-nome { font-size: 13px; font-weight: 600; color: var(--text); }
 .pret-link-url { font-size: 11.5px; color: var(--text-muted); word-break: break-all; }
 .pret-link-copiar { flex-shrink: 0; padding: 8px 12px; font-size: 13px; }
+/* Quem recebe a ficha no WhatsApp (10/12/2026): embaixo de cada link. */
+.pret-link-bloco + .pret-link-bloco { border-top: 1px solid var(--line); }
+.pret-link-bloco .pret-link-linha { border-top: none; }
+.pret-whats-linha { display: flex; align-items: center; gap: 10px; padding: 0 0 10px; }
+.pret-whats-texto { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text-muted); }
+.pret-whats-texto strong { color: var(--text); }
+.pret-whats-linha.sem .pret-whats-texto { color: var(--status-justificada, #e0b04a); }
+.pret-whats-botao { flex-shrink: 0; padding: 6px 10px; font-size: 12.5px; }
+.pret-whats-form { padding: 4px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.pret-whats-rotulo { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.pret-whats-campos { display: flex; gap: 8px; flex-wrap: wrap; }
+.pret-whats-campos input { flex: 1 1 160px; min-width: 0; }
+.pret-whats-erro { font-size: 12.5px; color: var(--status-infracional, #e05a4a); }
+.pret-whats-tirar { font-size: 12.5px; padding: 8px 10px; }
+/* A ficha: o passo do WhatsApp na tela de "recebida" (10/12/2026). */
+.ficha-whats-passo { margin-top: 10px; }
+.ficha-whats-botao { margin-top: 12px; text-decoration: none; text-align: center; }
+.ficha-outra { display: block; margin: 14px auto 0; background: none; border: none; color: var(--text-muted); font-size: 12.5px; text-decoration: underline; cursor: pointer; }
 .pret-resumo { font-size: 12.5px; color: var(--text-muted); margin: 0 0 10px; }
 .pret-linha { gap: 10px; }
 .pret-linha-texto { flex: 1; min-width: 0; }

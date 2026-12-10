@@ -45,6 +45,8 @@ const ACOES_PROTEGIDAS = [
   'funcoesEspeciais', 'funcaoEventoSalvar', 'funcaoEventoStatus', 'funcaoEventoRemover', 'funcaoPresencasSalvar',
   'funcaoConfigSalvar',
   'pretendentes', 'pretendenteSituacao', 'pretendenteAprovar', 'pretendenteRemover', 'pretendenteEditar', 'fichaCadastro',
+  // Quem recebe a ficha no WhatsApp (10/12/2026): telefone, ate pra ler.
+  'fichaWhatsApp', 'fichaWhatsAppSalvar',
   // O Registro (17/11/2026): so o Regional le.
   'registro',
   // O liga/desliga do link Atualizar-cadastro (27/11/2026): so o Regional.

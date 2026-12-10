@@ -19,7 +19,7 @@ import { copiarTexto, dataISOdeBR, escapeHtml, formatDataBR, hojeISO, imprimirTe
 import { recarregarEventos } from '../dados/carregar.js';
 import { CAMPOS_FICHA, PARTES_FICHA, campoVisivel, conferirFicha, ehAprovado, fichaParaEnvio, irmaosComMesmoNome,
   linkDaFicha, linkDaMesa, mascaraCep, mascaraCpf, mascaraTelefone, nomeDivisaoAdmissao, ordenarPretendentes,
-  partesDoPretendente, situacaoDe, textoFichaAdmissao } from '../dominio/admissao.js';
+  partesDoPretendente, situacaoDe, telefoneValido, textoFichaAdmissao } from '../dominio/admissao.js';
 import { botaoGerarRelatorio } from '../ui/comuns.js';
 
 const lista = () => state.pretendentesDados || [];
@@ -32,22 +32,63 @@ function seloSituacao(p) {
 
 // ---------- o link pra mandar ----------
 
+// Quem recebe a ficha no WhatsApp (10/12/2026): embaixo de cada link, o
+// nome e o telefone cadastrados, ou o aviso de que ninguem recebe. O
+// formulario abre na propria linha; digitar so lembra (atualizarCampoPretendente).
+const contatoDe = (chave) => (state.fichaWhatsApp || {})[chave] || null;
+
+function linhaWhatsApp(chave) {
+  const ed = state.fichaWhatsAppEditando;
+  const c = contatoDe(chave);
+  if (ed && ed.divisao === chave) {
+    const salvando = state.fichaWhatsAppSalvando;
+    return `
+      <div class="pret-whats-form">
+        <div class="pret-whats-rotulo">📲 Quem recebe a ficha no WhatsApp</div>
+        <div class="pret-whats-campos">
+          <input type="text" maxlength="60" placeholder="Nome (ex.: Bull - ADM)" value="${escapeHtml(ed.nome)}" data-ficha-whats="nome" autocomplete="off">
+          <input type="tel" maxlength="15" placeholder="(21) 99999-9999" value="${escapeHtml(ed.telefone)}" data-ficha-whats="telefone" autocomplete="off">
+        </div>
+        ${ed.erro ? `<div class="pret-whats-erro">${escapeHtml(ed.erro)}</div>` : ''}
+        <div class="row-gap">
+          <button class="btn" style="flex:1;" data-action="ficha-whats-salvar" data-value="${chave}"${salvando ? ' disabled' : ''}>${salvando ? 'Salvando…' : '💾 Salvar'}</button>
+          <button class="btn secondary" data-action="ficha-whats-cancelar"${salvando ? ' disabled' : ''}>Cancelar</button>
+        </div>
+        ${c ? `<button class="btn secondary block pret-whats-tirar" data-action="ficha-whats-tirar" data-value="${chave}"${salvando ? ' disabled' : ''}>🗑️ Tirar o número (a ficha chega só aqui no app)</button>` : ''}
+      </div>`;
+  }
+  if (state.fichaWhatsAppErro) return '';
+  if (!state.fichaWhatsApp) return '<div class="pret-whats-linha"><span class="pret-whats-texto">📲 Buscando quem recebe…</span></div>';
+  return `
+    <div class="pret-whats-linha${c ? '' : ' sem'}">
+      <span class="pret-whats-texto">${c
+        ? `📲 Recebe no WhatsApp: <strong>${escapeHtml(c.nome)}</strong> · ${escapeHtml(c.telefone)}`
+        : '⚠️ Ninguém recebe no WhatsApp: a ficha chega só aqui no app.'}</span>
+      <button class="btn secondary pret-whats-botao" data-action="ficha-whats-editar" data-value="${chave}">${c ? '✏️ Trocar' : '➕ Cadastrar'}</button>
+    </div>`;
+}
+
 function cardLink() {
   const regional = state.adminEscopo === 'regional';
   const linhaLink = (chave, rotulo) => `
-    <div class="pret-link-linha">
-      <div class="pret-link-texto">
-        ${rotulo ? `<div class="pret-link-nome">${escapeHtml(rotulo)}</div>` : ''}
-        <div class="pret-link-url">${escapeHtml(link(chave))}</div>
+    <div class="pret-link-bloco">
+      <div class="pret-link-linha">
+        <div class="pret-link-texto">
+          ${rotulo ? `<div class="pret-link-nome">${escapeHtml(rotulo)}</div>` : ''}
+          <div class="pret-link-url">${escapeHtml(link(chave))}</div>
+        </div>
+        <button class="btn secondary pret-link-copiar" data-action="pretendente-copiar-link" data-value="${chave}">📋 Copiar</button>
       </div>
-      <button class="btn secondary pret-link-copiar" data-action="pretendente-copiar-link" data-value="${chave}">📋 Copiar</button>
+      ${linhaWhatsApp(chave)}
     </div>`;
   return `
     <div class="card pret-links">
       <div class="painel-titulo">🔗 Link da ficha</div>
       <div class="pret-explica">${regional
         ? 'Cada divisão tem o seu link: a ficha preenchida cai direto na lista dela, e aparece aqui pro Regional.'
-        : 'Mande este link pra quem quer entrar. A ficha preenchida aparece aqui embaixo.'}</div>
+        : 'Mande este link pra quem quer entrar. A ficha preenchida aparece aqui embaixo.'}
+        Quando o pretendente envia, o WhatsApp dele abre com a ficha pronta pra quem estiver no 📲.</div>
+      ${state.fichaWhatsAppErro ? `<div class="pret-whats-erro">⚠️ Não deu pra ver quem recebe a ficha no WhatsApp: ${escapeHtml(state.fichaWhatsAppErro)}.</div>` : ''}
       ${regional
         ? escoposNaOrdemOficial().map(e => linhaLink(e.chave, nomeDivisaoAdmissao(e.chave))).join('')
         : linhaLink(state.adminEscopo, '')}
@@ -288,6 +329,13 @@ function formularioEdicao(p) {
 // O que se digita no formulario: so lembra (e poe a mascara), sem
 // redesenhar. Devolve true se o campo era daqui.
 export function atualizarCampoPretendente(el) {
+  // O 📲 de quem recebe a ficha no WhatsApp.
+  const whats = el && el.dataset && el.dataset.fichaWhats;
+  if (whats && state.fichaWhatsAppEditando) {
+    if (whats === 'telefone') el.value = mascaraTelefone(el.value);
+    state.fichaWhatsAppEditando[whats] = el.value;
+    return true;
+  }
   const ed = state.pretendenteEditando;
   const chave = el && el.dataset && el.dataset.pretendenteCampo;
   if (!ed || !chave) return false;
@@ -348,6 +396,25 @@ export function renderAdminPretendentes() {
   if (aberto) return renderFicha(aberto);
   // No PC (layout largo): os links de um lado, as fichas do outro.
   return `<div class="pc-colunas"><div>${cardLink()}</div><div>${renderLista()}</div></div>`;
+}
+
+async function salvarWhatsApp(divisao, nome, telefone) {
+  state.fichaWhatsAppSalvando = true;
+  render();
+  try {
+    const r = await api('fichaWhatsAppSalvar', { divisao, nome, telefone });
+    const contatos = { ...(state.fichaWhatsApp || {}) };
+    if (r.contato) contatos[divisao] = r.contato;
+    else delete contatos[divisao];
+    state.fichaWhatsApp = contatos;
+    state.fichaWhatsAppEditando = null;
+    mostrarAviso(r.contato ? `📲 ${nomeDivisaoAdmissao(divisao)}: a ficha vai pro WhatsApp de ${r.contato.nome}` : `📲 ${nomeDivisaoAdmissao(divisao)}: a ficha chega só no app`);
+  } catch (err) {
+    anotarErroPego(err);
+    // O balao do api() ja explica o erro.
+  }
+  state.fichaWhatsAppSalvando = false;
+  render();
 }
 
 const agoraBR = () => new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
@@ -482,6 +549,29 @@ export const acoes = {
     }
     state.pretendenteSalvando = false;
     render();
+  },
+  // O 📲 de quem recebe a ficha no WhatsApp: abre, fecha, salva e tira.
+  'ficha-whats-editar': async (id, target, action, e) => {
+    const chave = target.dataset.value;
+    const c = contatoDe(chave);
+    state.fichaWhatsAppEditando = { divisao: chave, nome: c ? c.nome : '', telefone: c ? c.telefone : '', erro: '' };
+    return render();
+  },
+  'ficha-whats-cancelar': async (id, target, action, e) => {
+    state.fichaWhatsAppEditando = null;
+    return render();
+  },
+  'ficha-whats-salvar': async (id, target, action, e) => {
+    const ed = state.fichaWhatsAppEditando;
+    if (!ed || state.fichaWhatsAppSalvando) return;
+    ed.nome = String(ed.nome || '').trim();
+    if (!ed.nome) { ed.erro = 'Escreva o nome de quem recebe.'; return render(); }
+    if (!telefoneValido(ed.telefone)) { ed.erro = 'Telefone: coloque o DDD e o número.'; return render(); }
+    await salvarWhatsApp(ed.divisao, ed.nome, ed.telefone);
+  },
+  'ficha-whats-tirar': async (id, target, action, e) => {
+    const ed = state.fichaWhatsAppEditando;
+    if (ed && !state.fichaWhatsAppSalvando) await salvarWhatsApp(ed.divisao, '', '');
   },
   'pretendente-whatsapp': async (id, target, action, e) => {
     const p = doId(id);

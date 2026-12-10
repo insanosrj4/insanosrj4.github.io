@@ -468,6 +468,16 @@ add('organizador / área ADM (oeste)', { isAdmin:true, adminEscopo:'oeste', orga
   add('pretendentes / regional, em blocos', { ...pr, adminEscopo:'regional', pretendentesDados: fichas }, T.renderAdmin);
   add('pretendentes / ficha aberta (novo)', { ...pr, adminEscopo:'curicica', pretendentesDados: fichas, pretendenteAberto:'a' }, T.renderAdmin);
   add('pretendentes / ficha aberta (em análise)', { ...pr, adminEscopo:'regional', pretendentesDados: fichas, pretendenteAberto:'bb' }, T.renderAdmin);
+  // Quem recebe a ficha no WhatsApp (10/12/2026).
+  const whats = { barra: { nome: 'Bull - ADM', telefone: '(21) 97777-6666' }, regional: { nome: 'Tedboy', telefone: '(21) 96666-5555' } };
+  add('pretendentes / whatsapp: divisão com número', { ...pr, adminEscopo:'barra', pretendentesDados: [], fichaWhatsApp: whats }, T.renderAdmin);
+  add('pretendentes / whatsapp: divisão sem número', { ...pr, adminEscopo:'oeste', pretendentesDados: [], fichaWhatsApp: {} }, T.renderAdmin);
+  add('pretendentes / whatsapp: regional, uns com e outros sem', { ...pr, adminEscopo:'regional', pretendentesDados: fichas, fichaWhatsApp: whats }, T.renderAdmin);
+  add('pretendentes / whatsapp: cadastrando', { ...pr, adminEscopo:'regional', pretendentesDados: fichas, fichaWhatsApp: whats,
+    fichaWhatsAppEditando:{ divisao:'oeste', nome:'', telefone:'(21', erro:'Telefone: coloque o DDD e o número.' } }, T.renderAdmin);
+  add('pretendentes / whatsapp: trocando (salvando)', { ...pr, adminEscopo:'barra', pretendentesDados: [], fichaWhatsApp: whats,
+    fichaWhatsAppEditando:{ divisao:'barra', nome:'Bull - ADM', telefone:'(21) 97777-6666', erro:'' }, fichaWhatsAppSalvando:true }, T.renderAdmin);
+  add('pretendentes / whatsapp: planilha antiga', { ...pr, adminEscopo:'barra', pretendentesDados: [], fichaWhatsAppErro:'Acao desconhecida: fichaWhatsApp' }, T.renderAdmin);
   add('pretendentes / buscando', { ...pr, adminEscopo:'barra', pretendentesDados:null, pretendentesCarregando:true }, T.renderAdmin);
   add('pretendentes / erro', { ...pr, adminEscopo:'barra', pretendentesDados:null, pretendentesCarregando:false, pretendentesErro:'Falha de conexao' }, T.renderAdmin);
   // O Aprovado e o Desistiu (25/11/2026).
@@ -1266,6 +1276,7 @@ const LIMPO = {
   gerarRelatorioAberto:null,
   pretendentesDados:null, pretendentesCarregando:false, pretendentesErro:null, pretendenteAberto:null, pretendenteSalvando:false,
   pretendenteConfirmar:null, pretendentesAprovadosAbertos:false, carteirinhaCadastro:null, pretendenteEditando:null,
+  fichaWhatsApp:null, fichaWhatsAppErro:null, fichaWhatsAppEditando:null, fichaWhatsAppSalvando:false,
 };
 log('');
 log('=== 2. desenhar cada tela e aba ===');
